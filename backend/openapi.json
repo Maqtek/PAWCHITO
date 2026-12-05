@@ -707,6 +707,53 @@
           }
         }
       }
+    },
+    "/admin/clinics/{clinic_id}/account/reset-password": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Reset Clinic Account",
+        "operationId": "reset_clinic_account_api_admin_clinics__clinic_id__account_reset_password_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clinic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Clinic Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClinicPasswordResetOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -925,6 +972,20 @@
         ],
         "title": "ClinicIn",
         "description": "POST /admin/clinics."
+      },
+      "ClinicPasswordResetOut": {
+        "properties": {
+          "temporary_password": {
+            "type": "string",
+            "title": "Temporary Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "temporary_password"
+        ],
+        "title": "ClinicPasswordResetOut",
+        "description": "POST /admin/clinics/{id}/account/reset-password."
       },
       "ClinicUpdate": {
         "properties": {

@@ -1,4 +1,4 @@
-"""Клиники для администратора: список, создание, изменение, скрытие и возврат (раздел 9).
+"""Клиники для администратора: список, создание, изменение, скрытие и возврат.
 
 HTTP не знает: ошибки — свои исключения, роутер превращает их в коды ответа.
 """
@@ -17,6 +17,7 @@ from app.models import Clinic, User, UserRole
 from app.repositories.clinic import ClinicRepository
 from app.repositories.refresh_token import RefreshTokenRepository
 from app.repositories.user import UserRepository
+from app.services.auth import AuthService
 from app.services.rate_limit import AttemptLimiter
 
 
@@ -29,7 +30,11 @@ class ClinicHoursError(Exception):
 
 
 class ClinicAccountConflictError(Exception):
-    """У клиники уже есть аккаунт или email занят — 409, без уточнения (контракты, раздел 9)."""
+    """У клиники уже есть аккаунт или email занят — 409, без уточнения."""
+
+
+class ClinicAccountNotFoundError(Exception):
+    """У клиники нет аккаунта — сбрасывать пароль некому, 404."""
 
 
 class ClinicService:
@@ -38,6 +43,7 @@ class ClinicService:
         self.users = UserRepository(session)
         self.refresh_tokens = RefreshTokenRepository(session)
         self.limiter = limiter
+        self.auth = AuthService(session, limiter)
 
     def list_all(self) -> Sequence[Clinic]:
         """Все клиники, включая скрытые."""
@@ -120,3 +126,17 @@ class ClinicService:
         # Пауза могла остаться от попыток входа с этим email до создания аккаунта
         self.limiter.reset(email)
         return user, temporary_password
+
+    def reset_account_password(self, clinic_id: int) -> str:
+        """Новый временный пароль аккаунта клиники; показывается один раз .
+
+        Как при создании аккаунта: при входе пароль нужно сменить. Сессии клиники
+        завершаются, пауза после неудачных попыток снимается. Блокировку скрытой
+        клиники сброс не снимает: войти она сможет после возврата.
+        """
+        clinic = self.get(clinic_id)
+        if clinic.account is None:
+            raise ClinicAccountNotFoundError
+        temporary_password = generate_temporary_password()
+        self.auth.reset_password(clinic.account, temporary_password, must_change=True)
+        return temporary_password

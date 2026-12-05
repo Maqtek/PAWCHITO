@@ -350,3 +350,57 @@ class TestAccount:
             "email": "Неверный формат email"
         }
         assert self._account(client, admin, 999999, "c@example.com").status_code == 404
+
+    def test_reset_password(self, client: TestClient, admin: dict[str, str]) -> None:
+        clinic = _create(client, admin)
+        email = "clinic@example.com"
+        account = self._account(client, admin, clinic["id"], email)
+        assert account.status_code == 201, account.text
+        first_password = account.json()["temporary_password"]
+
+        # Клиника уже прошла первый вход и установила постоянный пароль.
+        login = client.post("/api/auth/login", json={"email": email, "password": first_password})
+        assert login.status_code == 200, login.text
+        old_password = "clinicpass1"
+        changed = client.post(
+            "/api/auth/change-password",
+            headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+            json={"current_password": first_password, "new_password": old_password},
+        )
+        assert changed.status_code == 200, changed.text
+        assert client.post("/api/auth/refresh").status_code == 200
+
+        reset = client.post(f"{URL}/{clinic['id']}/account/reset-password", headers=admin)
+        assert reset.status_code == 200, reset.text
+        assert set(reset.json()) == {"temporary_password"}
+        new_password = reset.json()["temporary_password"]
+
+        # Старая сессия завершена, старый пароль больше не подходит.
+        assert client.post("/api/auth/refresh").status_code == 401
+        old_login = client.post("/api/auth/login", json={"email": email, "password": old_password})
+        assert old_login.status_code == 401
+
+        # С новым паролем можно войти, но его снова нужно сменить.
+        login = client.post("/api/auth/login", json={"email": email, "password": new_password})
+        assert login.status_code == 200, login.text
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        profile = client.get("/api/users/me", headers=headers)
+        assert profile.status_code == 200, profile.text
+        assert profile.json()["must_change_password"] is True
+
+    def test_reset_password_unknown_clinic_404(
+        self, client: TestClient, admin: dict[str, str]
+    ) -> None:
+        response = client.post(f"{URL}/999999/account/reset-password", headers=admin)
+
+        assert response.status_code == 404
+        assert response.json() == {"detail": "Клиника не найдена"}
+
+    def test_reset_password_without_account_404(
+        self, client: TestClient, admin: dict[str, str]
+    ) -> None:
+        clinic = _create(client, admin)
+        response = client.post(f"{URL}/{clinic['id']}/account/reset-password", headers=admin)
+
+        assert response.status_code == 404
+        assert response.json() == {"detail": "У клиники нет аккаунта"}

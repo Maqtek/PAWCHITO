@@ -228,6 +228,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/clinics/{clinic_id}/account/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Clinic Account */
+        post: operations["reset_clinic_account_api_admin_clinics__clinic_id__account_reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -313,6 +330,14 @@ export interface components {
             closes_at: string;
             /** Work Days */
             work_days: number[];
+        };
+        /**
+         * ClinicPasswordResetOut
+         * @description POST /admin/clinics/{id}/account/reset-password.
+         */
+        ClinicPasswordResetOut: {
+            /** Temporary Password */
+            temporary_password: string;
         };
         /**
          * ClinicUpdate
@@ -939,6 +964,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClinicAccountCreatedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_clinic_account_api_admin_clinics__clinic_id__account_reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinic_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicPasswordResetOut"];
                 };
             };
             /** @description Validation Error */

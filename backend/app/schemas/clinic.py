@@ -92,3 +92,9 @@ class ClinicAccountIn(BaseModel):
 class ClinicAccountCreatedOut(BaseModel):
     user: UserOut
     temporary_password: str  # показывается один раз
+
+
+class ClinicPasswordResetOut(BaseModel):
+    """POST /admin/clinics/{id}/account/reset-password."""
+
+    temporary_password: str
