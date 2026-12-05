@@ -219,17 +219,9 @@ export interface components {
     TemporaryPassword: { temporary_password: string }
     ClinicArchived: { clinic: components['schemas']['AdminClinic']; cancelled_appointments: number }
     /** Врач клиники: отпуск — флаг без дат (Р-37); specialization: null — не указана. */
-    Vet: {
-      id: number
-      clinic_id: number
-      full_name: string
-      specialization: string | null
-      on_vacation: boolean
-      archived_at: string | null
-    }
-    VetCreate: { full_name: string; specialization?: string | null }
-    /** null в specialization убирает специализацию, в full_name и on_vacation — 422 (Р-38). */
-    VetUpdate: { full_name?: string; specialization?: string | null; on_vacation?: boolean }
+    Vet: Generated['VetOut']
+    VetCreate: Generated['VetCreate']
+    VetUpdate: Generated['VetUpdate']
     UnreadCount: { unread_count: number }
     /** Текст собирает сервер, link — путь во фронте (Р-55). */
     Notification: {
@@ -1013,38 +1005,6 @@ interface ManualPaths {
         403: Json<Schemas['Error']>
         404: Json<Schemas['Error']>
         409: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/clinic/vets': {
-    parameters: NoParams
-    get: {
-      parameters: { query?: { include_archived?: boolean }; header?: never; path?: never; cookie?: never }
-      requestBody?: never
-      responses: { 200: Json<Schemas['Vet'][]>; 401: Json<Schemas['Error']>; 403: Json<Schemas['Error']> }
-    }
-    post: {
-      parameters: NoParams
-      requestBody: Body<Schemas['VetCreate']>
-      responses: {
-        201: Json<Schemas['Vet']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/clinic/vets/{id}': {
-    parameters: VetPath
-    patch: {
-      parameters: VetPath
-      requestBody: Body<Schemas['VetUpdate']>
-      responses: {
-        200: Json<Schemas['Vet']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
         422: Json<Schemas['HTTPValidationError']>
       }
     }

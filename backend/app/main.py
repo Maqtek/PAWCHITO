@@ -12,6 +12,7 @@ from app.routers.auth import router as auth_router
 from app.routers.errors import too_many_attempts_handler
 from app.routers.health import router as health_router
 from app.routers.users import router as users_router
+from app.routers.vets import router as vets_router
 from app.services.rate_limit import TooManyAttemptsError
 
 # Префикс /api: прокси фронта шлёт запросы как есть, cookie выставлена на /api/auth.
@@ -35,3 +36,4 @@ app.include_router(health_router)
 app.include_router(auth_router, prefix=API_PREFIX)
 app.include_router(users_router, prefix=API_PREFIX)
 app.include_router(admin_router, prefix=API_PREFIX)
+app.include_router(vets_router, prefix=API_PREFIX)

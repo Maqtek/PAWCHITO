@@ -26,6 +26,8 @@ FIELD_NAMES = {
     "opens_at": "Открытие",
     "closes_at": "Закрытие",
     "work_days": "Рабочие дни",
+    "specialization": "Специализация",
+    "on_vacation": "Отпуск",
 }
 
 
@@ -46,6 +48,8 @@ def _message(error: dict[str, Any]) -> str:
             return f"{field} — не короче {ctx['min_length']} символов"
         case "string_too_long":
             return f"{field} — не длиннее {ctx['max_length']} символов"
+        case "bool_type":
+            return f"{field}: ожидается true или false"
         case "json_invalid":
             return "Тело запроса — не JSON"
         case "model_attributes_type" | "dict_type":
