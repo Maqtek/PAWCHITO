@@ -1,9 +1,12 @@
 """Запросы к таблице vets."""
 
 from collections.abc import Sequence
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
+from app.core.config import settings
 from app.models.vet import Vet
 from app.repositories.base import BaseRepository
 
@@ -35,3 +38,15 @@ class VetRepository(BaseRepository[Vet]):
         """Врач, только если он из этой клиники (иначе API отдаёт 404, Р-39)."""
         stmt = select(Vet).where(Vet.id == vet_id, Vet.clinic_id == clinic_id)
         return self.session.scalars(stmt).one_or_none()
+
+    def set_archived(self, vet_id: int, clinic_id: int, *, archived: bool) -> Vet | None:
+        stmt = select(Vet).where(Vet.id == vet_id, Vet.clinic_id == clinic_id).with_for_update()
+        vet = self.session.scalars(stmt).one_or_none()
+        if vet is None:
+            return None
+
+        if vet.is_archived != archived:
+            vet.archived_at = datetime.now(ZoneInfo(settings.timezone)) if archived else None
+            self.session.flush()
+
+        return vet
