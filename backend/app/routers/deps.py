@@ -129,3 +129,12 @@ def require_role(*roles: UserRole) -> Callable[[User], User]:
 OwnerUser = Annotated[User, Depends(require_role(UserRole.owner))]
 ClinicUser = Annotated[User, Depends(require_role(UserRole.clinic))]
 AdminUser = Annotated[User, Depends(require_role(UserRole.admin))]
+
+
+def get_clinic_id(user: ClinicUser) -> int:
+    if user.clinic is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Аккаунт не привязан к клинике")
+    return user.clinic.id
+
+
+ClinicId = Annotated[int, Depends(get_clinic_id)]
