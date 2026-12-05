@@ -14,11 +14,13 @@ from app.schemas.clinic import (
     ClinicAccountIn,
     ClinicArchivedOut,
     ClinicIn,
+    ClinicPasswordResetOut,
     ClinicUpdate,
 )
 from app.schemas.user import UserOut
 from app.services.clinics import (
     ClinicAccountConflictError,
+    ClinicAccountNotFoundError,
     ClinicHoursError,
     ClinicNotFoundError,
 )
@@ -104,3 +106,16 @@ def create_clinic_account(
     return ClinicAccountCreatedOut(
         user=UserOut.model_validate(user), temporary_password=temporary_password
     )
+
+
+@router.post("/{clinic_id}/account/reset-password")
+def reset_clinic_account(
+    clinic_id: int, _: AdminUser, service: ClinicServiceDep
+) -> ClinicPasswordResetOut:
+    try:
+        temporary_password = service.reset_account_password(clinic_id)
+    except ClinicNotFoundError:
+        raise _not_found() from None
+    except ClinicAccountNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "У клиники нет аккаунта") from None
+    return ClinicPasswordResetOut(temporary_password=temporary_password)
