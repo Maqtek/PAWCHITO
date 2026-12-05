@@ -16,7 +16,6 @@ type Json<T> = { headers: { [name: string]: unknown }; content: { 'application/j
 type NoContent = { headers: { [name: string]: unknown }; content?: never }
 type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
 type ClinicPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
-type VetPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type PetPath = { query?: never; header?: never; path: { pet_id: number }; cookie?: never }
 /** Запись здоровья питомца: особенность, наблюдение или прививка. */
 type PetRecordPath = { query?: never; header?: never; path: { pet_id: number; id: number }; cookie?: never }
@@ -1006,32 +1005,6 @@ interface ManualPaths {
         404: Json<Schemas['Error']>
         409: Json<Schemas['Error']>
         422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/clinic/vets/{id}/archive': {
-    parameters: VetPath
-    post: {
-      parameters: VetPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Vet']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/clinic/vets/{id}/restore': {
-    parameters: VetPath
-    post: {
-      parameters: VetPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Vet']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
       }
     }
   }
