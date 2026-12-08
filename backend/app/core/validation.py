@@ -31,6 +31,9 @@ FIELD_NAMES = {
     "species": "Вид",
     "specialization": "Специализация",
     "on_vacation": "Отпуск",
+    "kind": "Вид особенности",
+    "title": "Название",
+    "description": "Описание",
 }
 
 
@@ -61,6 +64,8 @@ def _message(error: dict[str, Any]) -> str:
             return "Тело запроса — не JSON"
         case "model_attributes_type" | "dict_type":
             return "Тело запроса должно быть объектом"
+        case "enum" if loc and loc[-1] == "kind":
+            return "Вид особенности: allergy или chronic"
     # Наши PydanticCustomError уже с русским текстом
     return str(error["msg"])
 

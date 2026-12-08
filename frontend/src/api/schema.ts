@@ -60,18 +60,9 @@ export interface components {
     PetUpdate: Generated['PetUpdate']
     PetArchived: Generated['PetArchived']
     /** Особенность здоровья; description: null — комментария нет (Р-44). */
-    Condition: {
-      id: number
-      pet_id: number
-      kind: components['schemas']['ConditionKind']
-      title: string
-      description: string | null
-      source: components['schemas']['DataSource']
-      archived_at: string | null
-    }
-    ConditionCreate: { kind: components['schemas']['ConditionKind']; title: string; description?: string | null }
-    /** null в description убирает комментарий, в kind и title — 422. */
-    ConditionUpdate: { kind?: components['schemas']['ConditionKind']; title?: string; description?: string | null }
+    Condition: Generated['ConditionOut']
+    ConditionCreate: Generated['ConditionCreate']
+    ConditionUpdate: Generated['ConditionUpdate']
     /** Наблюдение дневника: любое поле, кроме date, может быть null, но хотя бы одно заполнено (Р-45). Вес — в кг. */
     Observation: {
       id: number
@@ -324,57 +315,6 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
-  '/pets/{pet_id}/conditions': {
-    parameters: PetPath
-    get: {
-      parameters: PetPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Condition'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-    post: {
-      parameters: PetPath
-      requestBody: Body<Schemas['ConditionCreate']>
-      responses: {
-        201: Json<Schemas['Condition']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/pets/{pet_id}/conditions/{id}': {
-    parameters: PetRecordPath
-    patch: {
-      parameters: PetRecordPath
-      requestBody: Body<Schemas['ConditionUpdate']>
-      responses: {
-        200: Json<Schemas['Condition']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/pets/{pet_id}/conditions/{id}/archive': {
-    parameters: PetRecordPath
-    post: {
-      parameters: PetRecordPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Condition']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-  }
   '/pets/{pet_id}/observations': {
     parameters: PetPath
     get: {

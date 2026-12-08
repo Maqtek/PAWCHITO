@@ -25,10 +25,15 @@ class PetConditionRepository(BaseRepository[PetCondition]):
         )
         return self.session.scalars(stmt).all()
 
-    def get_for_pet(self, condition_id: int, pet_id: int) -> PetCondition | None:
+    def get_for_pet(
+        self, condition_id: int, pet_id: int, *, for_update: bool = False
+    ) -> PetCondition | None:
         stmt = select(PetCondition).where(
-            PetCondition.id == condition_id, PetCondition.pet_id == pet_id
+            PetCondition.id == condition_id,
+            PetCondition.pet_id == pet_id,
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         return self.session.scalars(stmt).one_or_none()
 
 
