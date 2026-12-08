@@ -55,38 +55,10 @@ export interface components {
     /** UserOut из openapi.json. full_name схема допускает null — имя показывать через displayName. */
     User: Generated['UserOut']
     ClinicRef: { id: number; name: string }
-    Pet: {
-      id: number
-      owner_id: number
-      name: string
-      species: components['schemas']['Species']
-      breed: string | null
-      /** YYYY-MM-DD */
-      birth_date: string | null
-      sex: components['schemas']['Sex']
-      photo_url: string | null
-      care_status: components['schemas']['CareStatus'] | null
-      care_status_set_at: string | null
-      care_status_clinic: components['schemas']['ClinicRef'] | null
-      archived_at: string | null
-    }
-    /** sex можно не передавать — сервер поставит unknown (Р-41). */
-    PetCreate: {
-      name: string
-      species: components['schemas']['Species']
-      breed?: string | null
-      birth_date?: string | null
-      sex?: components['schemas']['Sex']
-    }
-    /** null в breed и birth_date убирает значение, в name, species и sex — 422 (Р-41). */
-    PetUpdate: {
-      name?: string
-      species?: components['schemas']['Species']
-      breed?: string | null
-      birth_date?: string | null
-      sex?: components['schemas']['Sex']
-    }
-    PetArchived: { pet: components['schemas']['Pet']; cancelled_appointments: number; deleted_reminders: number }
+    Pet: Generated['PetOut']
+    PetCreate: Generated['PetCreate']
+    PetUpdate: Generated['PetUpdate']
+    PetArchived: Generated['PetArchived']
     /** Особенность здоровья; description: null — комментария нет (Р-44). */
     Condition: {
       id: number
@@ -352,51 +324,6 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
-  '/pets': {
-    parameters: NoParams
-    get: {
-      parameters: { query?: { archived?: boolean }; header?: never; path?: never; cookie?: never }
-      requestBody?: never
-      responses: { 200: Json<Schemas['Pet'][]>; 401: Json<Schemas['Error']>; 403: Json<Schemas['Error']> }
-    }
-    post: {
-      parameters: NoParams
-      requestBody: Body<Schemas['PetCreate']>
-      responses: {
-        201: Json<Schemas['Pet']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/pets/{pet_id}': {
-    parameters: PetPath
-    patch: {
-      parameters: PetPath
-      requestBody: Body<Schemas['PetUpdate']>
-      responses: {
-        200: Json<Schemas['Pet']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/pets/{pet_id}/archive': {
-    parameters: PetPath
-    post: {
-      parameters: PetPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['PetArchived']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-  }
   '/pets/{pet_id}/conditions': {
     parameters: PetPath
     get: {
