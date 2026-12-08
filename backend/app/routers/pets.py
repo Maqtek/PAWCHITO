@@ -4,9 +4,13 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, status
 
 from app.core.config import settings
+from app.models.enums import DataSource
+from app.models.health import PetCondition
 from app.models.pet import Pet
+from app.repositories.health import PetConditionRepository
 from app.repositories.pet import PetRepository
 from app.routers.deps import DbSession, OwnerUser
+from app.schemas.condition import ConditionCreate, ConditionOut, ConditionUpdate
 from app.schemas.pet import PetArchived, PetCreate, PetOut, PetUpdate
 
 router = APIRouter(prefix="/pets", tags=["pets"])
@@ -63,3 +67,58 @@ def restore_pet(pet_id: int, owner: OwnerUser, db: DbSession) -> PetOut:
     if pet.is_archived:
         pets.update(pet, archived_at=None)
     return PetOut.model_validate(pet)
+
+
+def _editable_condition(
+    conditions: PetConditionRepository, condition_id: int, pet_id: int
+) -> PetCondition:
+    condition = conditions.get_for_pet(condition_id, pet_id, for_update=True)
+    if condition is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Запись не найдена")
+    if condition.source == DataSource.clinic:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Запись внесена клиникой — изменить её может только клиника",
+        )
+    return condition
+
+
+@router.get("/{pet_id}/conditions")
+def list_conditions(pet_id: int, owner: OwnerUser, db: DbSession) -> list[ConditionOut]:
+    _owned(PetRepository(db), pet_id, owner.id)
+    conditions = PetConditionRepository(db).list_active_for_pet(pet_id)
+    return [ConditionOut.model_validate(condition) for condition in conditions]
+
+
+@router.post("/{pet_id}/conditions", status_code=status.HTTP_201_CREATED)
+def create_condition(
+    pet_id: int, data: ConditionCreate, owner: OwnerUser, db: DbSession
+) -> ConditionOut:
+    _owned(PetRepository(db), pet_id, owner.id)
+    condition = PetConditionRepository(db).create(
+        pet_id=pet_id,
+        source=DataSource.owner,
+        **data.model_dump(),
+    )
+    return ConditionOut.model_validate(condition)
+
+
+@router.patch("/{pet_id}/conditions/{id}")
+def update_condition(
+    pet_id: int, id: int, data: ConditionUpdate, owner: OwnerUser, db: DbSession
+) -> ConditionOut:
+    _owned(PetRepository(db), pet_id, owner.id)
+    conditions = PetConditionRepository(db)
+    condition = _editable_condition(conditions, id, pet_id)
+    conditions.update(condition, **data.model_dump(exclude_unset=True))
+    return ConditionOut.model_validate(condition)
+
+
+@router.post("/{pet_id}/conditions/{id}/archive")
+def archive_condition(pet_id: int, id: int, owner: OwnerUser, db: DbSession) -> ConditionOut:
+    _owned(PetRepository(db), pet_id, owner.id)
+    conditions = PetConditionRepository(db)
+    condition = _editable_condition(conditions, id, pet_id)
+    if not condition.is_archived:
+        conditions.update(condition, archived_at=datetime.now(ZoneInfo(settings.timezone)))
+    return ConditionOut.model_validate(condition)

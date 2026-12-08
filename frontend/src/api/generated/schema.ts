@@ -384,6 +384,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pets/{pet_id}/conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Conditions */
+        get: operations["list_conditions_api_pets__pet_id__conditions_get"];
+        put?: never;
+        /** Create Condition */
+        post: operations["create_condition_api_pets__pet_id__conditions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pets/{pet_id}/conditions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Condition */
+        patch: operations["update_condition_api_pets__pet_id__conditions__id__patch"];
+        trace?: never;
+    };
+    "/pets/{pet_id}/conditions/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Condition */
+        post: operations["archive_condition_api_pets__pet_id__conditions__id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -504,6 +556,50 @@ export interface components {
             /** Work Days */
             work_days?: number[] | null;
         };
+        /** ConditionCreate */
+        ConditionCreate: {
+            /** Description */
+            description?: string | null;
+            kind: components["schemas"]["ConditionKind"];
+            /** Title */
+            title: string;
+        };
+        /**
+         * ConditionKind
+         * @description Особенность здоровья: аллергия или хроническое заболевание.
+         * @enum {string}
+         */
+        ConditionKind: "allergy" | "chronic";
+        /** ConditionOut */
+        ConditionOut: {
+            /** Id */
+            id: number;
+            /** Pet Id */
+            pet_id: number;
+            kind: components["schemas"]["ConditionKind"];
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            source: components["schemas"]["DataSource"];
+            /** Archived At */
+            archived_at: string | null;
+        };
+        /** ConditionUpdate */
+        ConditionUpdate: {
+            /** Description */
+            description?: string | null;
+            /** Kind */
+            kind?: components["schemas"]["ConditionKind"];
+            /** Title */
+            title?: string;
+        };
+        /**
+         * DataSource
+         * @description Кто внёс запись о здоровье: владелец или клиника.
+         * @enum {string}
+         */
+        DataSource: "owner" | "clinic";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1591,6 +1687,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_conditions_api_pets__pet_id__conditions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_condition_api_pets__pet_id__conditions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_condition_api_pets__pet_id__conditions__id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_condition_api_pets__pet_id__conditions__id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionOut"];
                 };
             };
             /** @description Validation Error */
