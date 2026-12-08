@@ -314,6 +314,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Pets */
+        get: operations["list_pets_api_pets_get"];
+        put?: never;
+        /** Create Pet */
+        post: operations["create_pet_api_pets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pets/{pet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Pet */
+        get: operations["get_pet_api_pets__pet_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Pet */
+        patch: operations["update_pet_api_pets__pet_id__patch"];
+        trace?: never;
+    };
+    "/pets/{pet_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Pet */
+        post: operations["archive_pet_api_pets__pet_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pets/{pet_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Pet */
+        post: operations["restore_pet_api_pets__pet_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -408,6 +478,13 @@ export interface components {
             /** Temporary Password */
             temporary_password: string;
         };
+        /** ClinicRef */
+        ClinicRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /**
          * ClinicUpdate
          * @description PATCH /admin/clinics/{id}: только присланные поля; порядок часов проверяет сервис —
@@ -438,6 +515,72 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** PetArchived */
+        PetArchived: {
+            pet: components["schemas"]["PetOut"];
+            /** Cancelled Appointments */
+            cancelled_appointments: number;
+            /** Deleted Reminders */
+            deleted_reminders: number;
+        };
+        /** PetCreate */
+        PetCreate: {
+            /** Breed */
+            breed?: string | null;
+            /** Birth Date */
+            birth_date?: string | null;
+            /** Name */
+            name: string;
+            species: components["schemas"]["PetSpecies"];
+            sex?: components["schemas"]["PetSex"];
+        };
+        /** PetOut */
+        PetOut: {
+            /** Id */
+            id: number;
+            /** Owner Id */
+            owner_id: number;
+            /** Name */
+            name: string;
+            species: components["schemas"]["PetSpecies"];
+            /** Breed */
+            breed: string | null;
+            /** Birth Date */
+            birth_date: string | null;
+            sex: components["schemas"]["PetSex"];
+            /** Archived At */
+            archived_at: string | null;
+            /** Photo Url */
+            photo_url: string | null;
+            /** Care Status */
+            care_status: ("routine" | "attention" | "treatment" | "recovery" | "prevention") | null;
+            /** Care Status Set At */
+            care_status_set_at: string | null;
+            care_status_clinic: components["schemas"]["ClinicRef"] | null;
+        };
+        /**
+         * PetSex
+         * @enum {string}
+         */
+        PetSex: "male" | "female" | "unknown";
+        /**
+         * PetSpecies
+         * @enum {string}
+         */
+        PetSpecies: "dog" | "cat" | "other";
+        /** PetUpdate */
+        PetUpdate: {
+            /** Breed */
+            breed?: string | null;
+            /** Birth Date */
+            birth_date?: string | null;
+            /** Name */
+            name?: string;
+            /** Species */
+            species?: components["schemas"]["PetSpecies"];
+            /** Sex */
+            sex?: components["schemas"]["PetSex"];
         };
         /** RecoverIn */
         RecoverIn: {
@@ -1256,6 +1399,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pets_api_pets_get: {
+        parameters: {
+            query?: {
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_pet_api_pets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pet_api_pets__pet_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_pet_api_pets__pet_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_pet_api_pets__pet_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetArchived"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_pet_api_pets__pet_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"];
                 };
             };
             /** @description Validation Error */

@@ -26,6 +26,9 @@ FIELD_NAMES = {
     "opens_at": "Открытие",
     "closes_at": "Закрытие",
     "work_days": "Рабочие дни",
+    "breed": "Порода",
+    "sex": "Пол",
+    "species": "Вид",
     "specialization": "Специализация",
     "on_vacation": "Отпуск",
 }
@@ -48,6 +51,10 @@ def _message(error: dict[str, Any]) -> str:
             return f"{field} — не короче {ctx['min_length']} символов"
         case "string_too_long":
             return f"{field} — не длиннее {ctx['max_length']} символов"
+        case "enum" if loc and loc[-1] == "species":
+            return "Вид: собака, кошка или другое"
+        case "enum" if loc and loc[-1] == "sex":
+            return "Пол: male, female или unknown"
         case "bool_type":
             return f"{field}: ожидается true или false"
         case "json_invalid":

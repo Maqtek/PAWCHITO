@@ -27,10 +27,12 @@ class PetRepository(BaseRepository[Pet]):
         )
         return self.session.scalars(stmt).all()
 
-    def get_owned(self, pet_id: int, owner_id: int) -> Pet | None:
+    def get_owned(self, pet_id: int, owner_id: int, *, for_update: bool = False) -> Pet | None:
         """Питомец, только если он этого владельца (иначе API отдаёт 404, Р-42).
 
         Архивного тоже возвращает: GET и PATCH работают с ним как обычно.
         """
         stmt = select(Pet).where(Pet.id == pet_id, Pet.owner_id == owner_id)
+        if for_update:
+            stmt = stmt.with_for_update()
         return self.session.scalars(stmt).one_or_none()
