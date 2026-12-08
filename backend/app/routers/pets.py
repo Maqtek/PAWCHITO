@@ -2,15 +2,24 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, status
+from fastapi.exceptions import RequestValidationError
 
 from app.core.config import settings
 from app.models.enums import DataSource
 from app.models.health import PetCondition
 from app.models.pet import Pet
-from app.repositories.health import PetConditionRepository
+from app.repositories.health import ObservationRepository, PetConditionRepository
 from app.repositories.pet import PetRepository
 from app.routers.deps import DbSession, OwnerUser
 from app.schemas.condition import ConditionCreate, ConditionOut, ConditionUpdate
+from app.schemas.dates import CalendarDate
+from app.schemas.observation import (
+    EMPTY_MESSAGE,
+    OBSERVATION_FIELDS,
+    ObservationCreate,
+    ObservationOut,
+    ObservationUpdate,
+)
 from app.schemas.pet import PetArchived, PetCreate, PetOut, PetUpdate
 
 router = APIRouter(prefix="/pets", tags=["pets"])
@@ -122,3 +131,64 @@ def archive_condition(pet_id: int, id: int, owner: OwnerUser, db: DbSession) -> 
     if not condition.is_archived:
         conditions.update(condition, archived_at=datetime.now(ZoneInfo(settings.timezone)))
     return ConditionOut.model_validate(condition)
+
+
+@router.get("/{pet_id}/observations")
+def list_observations(
+    pet_id: int,
+    owner: OwnerUser,
+    db: DbSession,
+    date_from: CalendarDate | None = None,
+    date_to: CalendarDate | None = None,
+) -> list[ObservationOut]:
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise RequestValidationError(
+            [
+                {
+                    "type": "date_range",
+                    "loc": ("query", "date_to"),
+                    "msg": "Конец периода не может быть раньше начала",
+                }
+            ]
+        )
+    _owned(PetRepository(db), pet_id, owner.id)
+    rows = ObservationRepository(db).list_for_pet(pet_id, date_from, date_to)
+    return [ObservationOut.model_validate(row) for row in rows]
+
+
+@router.post("/{pet_id}/observations", status_code=status.HTTP_201_CREATED)
+def create_observation(
+    pet_id: int, data: ObservationCreate, owner: OwnerUser, db: DbSession
+) -> ObservationOut:
+    _owned(PetRepository(db), pet_id, owner.id)
+    row = ObservationRepository(db).create(
+        pet_id=pet_id, source=DataSource.owner, **data.model_dump()
+    )
+    return ObservationOut.model_validate(row)
+
+
+@router.patch("/{pet_id}/observations/{id}")
+def update_observation(
+    pet_id: int, id: int, data: ObservationUpdate, owner: OwnerUser, db: DbSession
+) -> ObservationOut:
+    _owned(PetRepository(db), pet_id, owner.id)
+    observations = ObservationRepository(db)
+    row = observations.get_for_pet(id, pet_id, for_update=True)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Запись не найдена")
+    if row.source == DataSource.clinic:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Запись внесена клиникой — изменить её может только клиника"
+        )
+    changes = data.model_dump(exclude_unset=True)
+    if all(changes.get(field, getattr(row, field)) is None for field in OBSERVATION_FIELDS):
+        raise RequestValidationError(
+            [
+                {
+                    "type": "empty_observation",
+                    "loc": ("body",),
+                    "msg": EMPTY_MESSAGE,
+                }
+            ]
+        )
+    return ObservationOut.model_validate(observations.update(row, **changes))

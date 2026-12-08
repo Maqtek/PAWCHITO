@@ -34,6 +34,11 @@ FIELD_NAMES = {
     "kind": "Вид особенности",
     "title": "Название",
     "description": "Описание",
+    "date": "Дата",
+    "appetite": "Аппетит",
+    "energy": "Энергия",
+    "symptoms": "Симптомы",
+    "note": "Заметка",
 }
 
 
@@ -58,6 +63,12 @@ def _message(error: dict[str, Any]) -> str:
             return "Вид: собака, кошка или другое"
         case "enum" if loc and loc[-1] == "sex":
             return "Пол: male, female или unknown"
+        case "enum" if loc and loc[-1] in ("appetite", "energy"):
+            return f"{field}: low, normal или high"
+        case "float_type" if loc and loc[-1] == "weight":
+            return "Вес: ожидается число"
+        case "greater_than_equal" | "less_than_equal" if loc and loc[-1] == "weight":
+            return "Вес — от 0,1 до 200 кг"
         case "bool_type":
             return f"{field}: ожидается true или false"
         case "json_invalid":
