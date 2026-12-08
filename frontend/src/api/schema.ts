@@ -64,28 +64,9 @@ export interface components {
     ConditionCreate: Generated['ConditionCreate']
     ConditionUpdate: Generated['ConditionUpdate']
     /** Наблюдение дневника: любое поле, кроме date, может быть null, но хотя бы одно заполнено (Р-45). Вес — в кг. */
-    Observation: {
-      id: number
-      pet_id: number
-      /** YYYY-MM-DD */
-      date: string
-      weight: number | null
-      appetite: components['schemas']['Level'] | null
-      energy: components['schemas']['Level'] | null
-      symptoms: string | null
-      note: string | null
-      source: components['schemas']['DataSource']
-    }
-    ObservationCreate: {
-      date: string
-      weight?: number | null
-      appetite?: components['schemas']['Level'] | null
-      energy?: components['schemas']['Level'] | null
-      symptoms?: string | null
-      note?: string | null
-    }
-    /** null в date — 422, в остальных полях — убрать значение (Р-43). */
-    ObservationUpdate: Partial<components['schemas']['ObservationCreate']>
+    Observation: Generated['ObservationOut']
+    ObservationCreate: Generated['ObservationCreate']
+    ObservationUpdate: Generated['ObservationUpdate']
     /** Прививка; next_date: null — следующая не запланирована; appointment_id — приём клиники, у владельца — null. */
     Vaccination: {
       id: number
@@ -315,50 +296,6 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
-  '/pets/{pet_id}/observations': {
-    parameters: PetPath
-    get: {
-      parameters: {
-        query?: { date_from?: string; date_to?: string }
-        header?: never
-        path: { pet_id: number }
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Observation'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-    post: {
-      parameters: PetPath
-      requestBody: Body<Schemas['ObservationCreate']>
-      responses: {
-        201: Json<Schemas['Observation']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/pets/{pet_id}/observations/{id}': {
-    parameters: PetRecordPath
-    patch: {
-      parameters: PetRecordPath
-      requestBody: Body<Schemas['ObservationUpdate']>
-      responses: {
-        200: Json<Schemas['Observation']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
   '/pets/{pet_id}/vaccinations': {
     parameters: PetPath
     get: {

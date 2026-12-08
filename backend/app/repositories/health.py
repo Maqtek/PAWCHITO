@@ -52,10 +52,14 @@ class ObservationRepository(BaseRepository[Observation]):
         stmt = stmt.order_by(Observation.date.desc(), Observation.id.desc())
         return self.session.scalars(stmt).all()
 
-    def get_for_pet(self, observation_id: int, pet_id: int) -> Observation | None:
+    def get_for_pet(
+        self, observation_id: int, pet_id: int, *, for_update: bool = False
+    ) -> Observation | None:
         stmt = select(Observation).where(
             Observation.id == observation_id, Observation.pet_id == pet_id
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         return self.session.scalars(stmt).one_or_none()
 
 

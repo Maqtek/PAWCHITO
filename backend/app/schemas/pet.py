@@ -1,7 +1,5 @@
-import re
 from datetime import date, datetime
 from typing import Annotated, Literal
-from zoneinfo import ZoneInfo
 
 from pydantic import (
     AfterValidator,
@@ -12,28 +10,14 @@ from pydantic import (
     StringConstraints,
 )
 from pydantic.json_schema import SkipJsonSchema
-from pydantic_core import PydanticCustomError
 
-from app.core.config import settings
 from app.models.enums import PetSex, PetSpecies
+from app.schemas.dates import PastDate
 from app.schemas.fields import NotNull, _text_without_control_chars
 
 
 def _check_text(value: object) -> object:
     return _text_without_control_chars(value) if isinstance(value, str) else value
-
-
-def _birth_date(value: object) -> date:
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-        raise PydanticCustomError("birth_date_format", "Дата в формате ГГГГ-ММ-ДД")
-    try:
-        parsed = date.fromisoformat(value)
-    except ValueError:
-        raise PydanticCustomError("birth_date_invalid", "Несуществующая дата") from None
-    today = datetime.now(ZoneInfo(settings.timezone)).date()
-    if not date(1900, 1, 1) <= parsed <= today:
-        raise PydanticCustomError("birth_date_range", "Дата вне допустимого диапазона")
-    return parsed
 
 
 PetName = Annotated[
@@ -47,12 +31,11 @@ Breed = Annotated[
     BeforeValidator(_check_text),
     AfterValidator(lambda value: value or None),
 ]
-BirthDate = Annotated[date, BeforeValidator(_birth_date)]
 
 
 class PetFields(BaseModel):
     breed: Breed | None = None
-    birth_date: BirthDate | None = None
+    birth_date: PastDate | None = None
 
 
 class PetCreate(PetFields):
