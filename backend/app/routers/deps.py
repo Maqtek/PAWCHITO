@@ -1,12 +1,15 @@
 """Зависимости FastAPI для роутеров."""
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import Cookie, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.cookies import REFRESH_COOKIE_NAME
 from app.core.redis import redis_client
 from app.core.security import InvalidTokenError, decode_access_token
@@ -138,3 +141,18 @@ def get_clinic_id(user: ClinicUser) -> int:
 
 
 ClinicId = Annotated[int, Depends(get_clinic_id)]
+
+
+def get_booking_now() -> datetime:
+    return datetime.now(ZoneInfo(settings.timezone))
+
+
+BookingNow = Annotated[datetime, Depends(get_booking_now)]
+
+
+def get_busy_starts(vet_id: int) -> set[datetime]:
+    """Временный источник занятости до появления таблицы записей."""
+    return set()
+
+
+BusyStarts = Annotated[set[datetime], Depends(get_busy_starts)]
