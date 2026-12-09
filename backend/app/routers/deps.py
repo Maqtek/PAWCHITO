@@ -16,6 +16,7 @@ from app.core.security import InvalidTokenError, decode_access_token
 from app.db.session import get_db
 from app.models import User, UserRole
 from app.repositories.user import UserRepository
+from app.services.appointments import AppointmentService
 from app.services.auth import AuthService
 from app.services.clinics import ClinicService
 from app.services.rate_limit import AttemptLimiter
@@ -156,3 +157,13 @@ def get_busy_starts(vet_id: int) -> set[datetime]:
 
 
 BusyStarts = Annotated[set[datetime], Depends(get_busy_starts)]
+
+
+def get_appointment_service() -> AppointmentService:
+    raise HTTPException(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "Сервис записи на приём пока недоступен",
+    )
+
+
+AppointmentServiceDep = Annotated[AppointmentService, Depends(get_appointment_service)]

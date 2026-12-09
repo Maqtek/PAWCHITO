@@ -8,6 +8,7 @@ from app.core.logging import setup_logging
 from app.core.middleware import RequestLogMiddleware
 from app.core.validation import validation_exception_handler
 from app.routers.admin import router as admin_router
+from app.routers.appointments import router as appointments_router
 from app.routers.auth import router as auth_router
 from app.routers.errors import too_many_attempts_handler
 from app.routers.health import router as health_router
@@ -41,3 +42,4 @@ app.include_router(admin_router, prefix=API_PREFIX)
 app.include_router(vets_router, prefix=API_PREFIX)
 app.include_router(pets_router, prefix=API_PREFIX)
 app.include_router(slots_router, prefix=API_PREFIX)
+app.include_router(appointments_router, prefix=API_PREFIX)
