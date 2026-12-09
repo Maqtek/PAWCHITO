@@ -471,6 +471,42 @@ export interface paths {
         patch: operations["update_observation_api_pets__pet_id__observations__id__patch"];
         trace?: never;
     };
+    "/pets/{pet_id}/vaccinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Vaccinations */
+        get: operations["list_vaccinations_api_pets__pet_id__vaccinations_get"];
+        put?: never;
+        /** Create Vaccination */
+        post: operations["create_vaccination_api_pets__pet_id__vaccinations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pets/{pet_id}/vaccinations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Vaccination */
+        delete: operations["delete_vaccination_api_pets__pet_id__vaccinations__id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Vaccination */
+        patch: operations["update_vaccination_api_pets__pet_id__vaccinations__id__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -862,6 +898,49 @@ export interface components {
         UserUpdate: {
             /** Full Name */
             full_name: string;
+        };
+        /** VaccinationCreate */
+        VaccinationCreate: {
+            /** Next Date */
+            next_date?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
+        /** VaccinationOut */
+        VaccinationOut: {
+            /** Id */
+            id: number;
+            /** Pet Id */
+            pet_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Next Date */
+            next_date: string | null;
+            source: components["schemas"]["DataSource"];
+            /** Appointment Id */
+            appointment_id: number | null;
+        };
+        /** VaccinationUpdate */
+        VaccinationUpdate: {
+            /** Next Date */
+            next_date?: string | null;
+            /** Name */
+            name?: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date?: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -2020,6 +2099,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObservationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_vaccinations_api_pets__pet_id__vaccinations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaccinationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_vaccination_api_pets__pet_id__vaccinations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaccinationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaccinationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_vaccination_api_pets__pet_id__vaccinations__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_vaccination_api_pets__pet_id__vaccinations__id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VaccinationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaccinationOut"];
                 };
             };
             /** @description Validation Error */

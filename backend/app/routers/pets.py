@@ -1,14 +1,18 @@
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Response, status
 from fastapi.exceptions import RequestValidationError
 
 from app.core.config import settings
 from app.models.enums import DataSource
-from app.models.health import PetCondition
+from app.models.health import PetCondition, Vaccination
 from app.models.pet import Pet
-from app.repositories.health import ObservationRepository, PetConditionRepository
+from app.repositories.health import (
+    ObservationRepository,
+    PetConditionRepository,
+    VaccinationRepository,
+)
 from app.repositories.pet import PetRepository
 from app.routers.deps import DbSession, OwnerUser
 from app.schemas.condition import ConditionCreate, ConditionOut, ConditionUpdate
@@ -21,6 +25,7 @@ from app.schemas.observation import (
     ObservationUpdate,
 )
 from app.schemas.pet import PetArchived, PetCreate, PetOut, PetUpdate
+from app.schemas.vaccination import VaccinationCreate, VaccinationOut, VaccinationUpdate
 
 router = APIRouter(prefix="/pets", tags=["pets"])
 
@@ -192,3 +197,69 @@ def update_observation(
             ]
         )
     return ObservationOut.model_validate(observations.update(row, **changes))
+
+
+def _check_next_date(given: date, following: date | None) -> None:
+    if following is not None and following <= given:
+        raise RequestValidationError(
+            [
+                {
+                    "type": "next_date_order",
+                    "loc": ("body", "next_date"),
+                    "msg": "Следующая прививка — позже даты прививки",
+                }
+            ]
+        )
+
+
+def _editable_vaccination(
+    vaccinations: VaccinationRepository, pet_id: int, vaccination_id: int
+) -> Vaccination:
+    row = vaccinations.get_for_pet(vaccination_id, pet_id, for_update=True)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Запись не найдена")
+    if row.source == DataSource.clinic:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Запись внесена клиникой — изменить её может только клиника"
+        )
+    return row
+
+
+@router.get("/{pet_id}/vaccinations")
+def list_vaccinations(pet_id: int, owner: OwnerUser, db: DbSession) -> list[VaccinationOut]:
+    _owned(PetRepository(db), pet_id, owner.id)
+    rows = VaccinationRepository(db).list_for_pet(pet_id)
+    return [VaccinationOut.model_validate(row) for row in rows]
+
+
+@router.post("/{pet_id}/vaccinations", status_code=status.HTTP_201_CREATED)
+def create_vaccination(
+    pet_id: int, data: VaccinationCreate, owner: OwnerUser, db: DbSession
+) -> VaccinationOut:
+    _check_next_date(data.date, data.next_date)
+    _owned(PetRepository(db), pet_id, owner.id)
+    row = VaccinationRepository(db).create(
+        pet_id=pet_id, source=DataSource.owner, **data.model_dump()
+    )
+    return VaccinationOut.model_validate(row)
+
+
+@router.patch("/{pet_id}/vaccinations/{id}")
+def update_vaccination(
+    pet_id: int, id: int, data: VaccinationUpdate, owner: OwnerUser, db: DbSession
+) -> VaccinationOut:
+    _owned(PetRepository(db), pet_id, owner.id)
+    vaccinations = VaccinationRepository(db)
+    row = _editable_vaccination(vaccinations, pet_id, id)
+    changes = data.model_dump(exclude_unset=True)
+    _check_next_date(changes.get("date", row.date), changes.get("next_date", row.next_date))
+    return VaccinationOut.model_validate(vaccinations.update(row, **changes))
+
+
+@router.delete("/{pet_id}/vaccinations/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_vaccination(pet_id: int, id: int, owner: OwnerUser, db: DbSession) -> Response:
+    _owned(PetRepository(db), pet_id, owner.id)
+    vaccinations = VaccinationRepository(db)
+    row = _editable_vaccination(vaccinations, pet_id, id)
+    vaccinations.delete(row)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

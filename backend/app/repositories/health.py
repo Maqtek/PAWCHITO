@@ -75,8 +75,12 @@ class VaccinationRepository(BaseRepository[Vaccination]):
         )
         return self.session.scalars(stmt).all()
 
-    def get_for_pet(self, vaccination_id: int, pet_id: int) -> Vaccination | None:
+    def get_for_pet(
+        self, vaccination_id: int, pet_id: int, *, for_update: bool = False
+    ) -> Vaccination | None:
         stmt = select(Vaccination).where(
             Vaccination.id == vaccination_id, Vaccination.pet_id == pet_id
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         return self.session.scalars(stmt).one_or_none()

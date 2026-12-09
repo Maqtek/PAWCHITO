@@ -17,8 +17,6 @@ type NoContent = { headers: { [name: string]: unknown }; content?: never }
 type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
 type ClinicPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type PetPath = { query?: never; header?: never; path: { pet_id: number }; cookie?: never }
-/** Запись здоровья питомца: особенность, наблюдение или прививка. */
-type PetRecordPath = { query?: never; header?: never; path: { pet_id: number; id: number }; cookie?: never }
 type AppointmentPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type ReminderPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type PrescriptionPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
@@ -68,19 +66,9 @@ export interface components {
     ObservationCreate: Generated['ObservationCreate']
     ObservationUpdate: Generated['ObservationUpdate']
     /** Прививка; next_date: null — следующая не запланирована; appointment_id — приём клиники, у владельца — null. */
-    Vaccination: {
-      id: number
-      pet_id: number
-      name: string
-      /** YYYY-MM-DD */
-      date: string
-      next_date: string | null
-      source: components['schemas']['DataSource']
-      appointment_id: number | null
-    }
-    VaccinationCreate: { name: string; date: string; next_date?: string | null }
-    /** null в next_date убирает следующую прививку, в name и date — 422 (Р-46). */
-    VaccinationUpdate: { name?: string; date?: string; next_date?: string | null }
+    Vaccination: Generated['VaccinationOut']
+    VaccinationCreate: Generated['VaccinationCreate']
+    VaccinationUpdate: Generated['VaccinationUpdate']
     /** Слот врача — 30 минут, время со смещением +03:00. */
     Slot: { slot_start: string; slot_end: string }
     PetRef: { id: number; name: string }
@@ -296,54 +284,6 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
-  '/pets/{pet_id}/vaccinations': {
-    parameters: PetPath
-    get: {
-      parameters: PetPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Vaccination'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-    post: {
-      parameters: PetPath
-      requestBody: Body<Schemas['VaccinationCreate']>
-      responses: {
-        201: Json<Schemas['Vaccination']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/pets/{pet_id}/vaccinations/{id}': {
-    parameters: PetRecordPath
-    patch: {
-      parameters: PetRecordPath
-      requestBody: Body<Schemas['VaccinationUpdate']>
-      responses: {
-        200: Json<Schemas['Vaccination']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-    delete: {
-      parameters: PetRecordPath
-      requestBody?: never
-      responses: {
-        204: NoContent
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-  }
   '/clinics': {
     parameters: NoParams
     get: {
