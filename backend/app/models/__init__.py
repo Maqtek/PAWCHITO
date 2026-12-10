@@ -8,14 +8,18 @@ from app.models.clinic import Clinic
 from app.models.enums import (
     ConditionKind,
     DataSource,
+    EventCategory,
     Level,
     PetSex,
     PetSpecies,
+    ReminderSource,
+    ReminderStatus,
     UserRole,
 )
 from app.models.health import Observation, PetCondition, Vaccination
 from app.models.pet import Pet
 from app.models.refresh_token import RefreshToken
+from app.models.reminder import Reminder
 from app.models.user import User
 from app.models.vet import Vet
 
@@ -26,6 +30,7 @@ __all__ = [
     "ConditionKind",
     "CreatedAtMixin",
     "DataSource",
+    "EventCategory",
     "IdMixin",
     "Level",
     "Observation",
@@ -34,6 +39,9 @@ __all__ = [
     "PetSex",
     "PetSpecies",
     "RefreshToken",
+    "Reminder",
+    "ReminderSource",
+    "ReminderStatus",
     "User",
     "UserRole",
     "Vaccination",
