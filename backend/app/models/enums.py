@@ -48,6 +48,29 @@ class DataSource(enum.StrEnum):
     clinic = "clinic"
 
 
+class ReminderSource(enum.StrEnum):
+    """Откуда дело: из курса лечения (рецепта) или своё дело владельца."""
+
+    prescription = "prescription"
+    custom = "custom"
+
+
+class ReminderStatus(enum.StrEnum):
+    """Запланировано / выполнено / пропущено. «Просрочено» не хранится, а вычисляется."""
+
+    pending = "pending"
+    done = "done"
+    skipped = "skipped"
+
+
+class EventCategory(enum.StrEnum):
+    """Тип события: лечение / уход / профилактика (дела, позже — записи к врачу)."""
+
+    treatment = "treatment"
+    routine = "routine"
+    prevention = "prevention"
+
+
 def pg_enum(py_enum: type[enum.Enum], name: str) -> Enum:
     """Тип колонки: хранить в БД значения ("owner"), а не имена членов enum."""
     return Enum(py_enum, name=name, values_callable=lambda e: [m.value for m in e])
@@ -59,3 +82,6 @@ pet_sex = pg_enum(PetSex, "pet_sex")
 condition_kind = pg_enum(ConditionKind, "condition_kind")
 level = pg_enum(Level, "level")
 data_source = pg_enum(DataSource, "data_source")
+reminder_source = pg_enum(ReminderSource, "reminder_source")
+reminder_status = pg_enum(ReminderStatus, "reminder_status")
+event_category = pg_enum(EventCategory, "event_category")
