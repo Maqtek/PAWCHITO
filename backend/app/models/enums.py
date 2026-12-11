@@ -98,6 +98,16 @@ class CancelledBy(enum.StrEnum):
     system = "system"
 
 
+class CareStatus(enum.StrEnum):
+    """Статус ухода — клиника выбирает в каждом итоге приёма (БП §6.3)."""
+
+    routine = "routine"
+    attention = "attention"
+    treatment = "treatment"
+    recovery = "recovery"
+    prevention = "prevention"
+
+
 class NotificationType(enum.StrEnum):
     """Событие, о котором уведомление (БП §9). Кому — в комментарии."""
 
@@ -142,3 +152,4 @@ appointment_reason = pg_enum(AppointmentReason, "appointment_reason")
 appointment_status = pg_enum(AppointmentStatus, "appointment_status")
 cancelled_by = pg_enum(CancelledBy, "cancelled_by")
 notification_type = pg_enum(NotificationType, "notification_type")
+care_status = pg_enum(CareStatus, "care_status")
