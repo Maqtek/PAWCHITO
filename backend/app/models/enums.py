@@ -98,6 +98,22 @@ class CancelledBy(enum.StrEnum):
     system = "system"
 
 
+class NotificationType(enum.StrEnum):
+    """Событие, о котором уведомление (БП §9). Кому — в комментарии."""
+
+    appointment_requested = "appointment_requested"  # клинике: новая заявка
+    appointment_cancelled_by_owner = "appointment_cancelled_by_owner"  # клинике
+    appointment_cancelled_pet_archived = "appointment_cancelled_pet_archived"  # клинике
+    appointment_confirmed = "appointment_confirmed"  # владельцу
+    appointment_cancelled_by_clinic = "appointment_cancelled_by_clinic"  # владельцу
+    appointment_cancelled_clinic_unavailable = (
+        "appointment_cancelled_clinic_unavailable"  # владельцу
+    )
+    outcome_added = "outcome_added"  # владельцу: внесён итог приёма (этап 9)
+    pet_updated_by_clinic = "pet_updated_by_clinic"  # владельцу (этап 9)
+    appointment_rescheduled = "appointment_rescheduled"  # владельцу (расширенная версия)
+
+
 # Причина обращения -> тип события в календаре (БП §5)
 REASON_CATEGORY: dict[AppointmentReason, EventCategory] = {
     AppointmentReason.checkup: EventCategory.routine,
@@ -125,3 +141,4 @@ event_category = pg_enum(EventCategory, "event_category")
 appointment_reason = pg_enum(AppointmentReason, "appointment_reason")
 appointment_status = pg_enum(AppointmentStatus, "appointment_status")
 cancelled_by = pg_enum(CancelledBy, "cancelled_by")
+notification_type = pg_enum(NotificationType, "notification_type")
