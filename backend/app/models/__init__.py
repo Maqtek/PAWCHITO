@@ -14,6 +14,7 @@ from app.models.enums import (
     DataSource,
     EventCategory,
     Level,
+    NotificationType,
     PetSex,
     PetSpecies,
     ReminderSource,
@@ -21,6 +22,7 @@ from app.models.enums import (
     UserRole,
 )
 from app.models.health import Observation, PetCondition, Vaccination
+from app.models.notification import Notification
 from app.models.pet import Pet
 from app.models.refresh_token import RefreshToken
 from app.models.reminder import Reminder
@@ -41,6 +43,8 @@ __all__ = [
     "EventCategory",
     "IdMixin",
     "Level",
+    "Notification",
+    "NotificationType",
     "Observation",
     "Pet",
     "PetCondition",
