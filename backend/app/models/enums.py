@@ -48,6 +48,66 @@ class DataSource(enum.StrEnum):
     clinic = "clinic"
 
 
+class ReminderSource(enum.StrEnum):
+    """Откуда дело: из курса лечения (рецепта) или своё дело владельца."""
+
+    prescription = "prescription"
+    custom = "custom"
+
+
+class ReminderStatus(enum.StrEnum):
+    """Запланировано / выполнено / пропущено. «Просрочено» не хранится, а вычисляется."""
+
+    pending = "pending"
+    done = "done"
+    skipped = "skipped"
+
+
+class EventCategory(enum.StrEnum):
+    """Тип события: лечение / уход / профилактика (дела, позже — записи к врачу)."""
+
+    treatment = "treatment"
+    routine = "routine"
+    prevention = "prevention"
+
+
+class AppointmentReason(enum.StrEnum):
+    """Причина обращения — справочник (БП §5)."""
+
+    checkup = "checkup"
+    vaccination = "vaccination"
+    illness = "illness"
+    follow_up = "follow_up"
+    other = "other"
+
+
+class AppointmentStatus(enum.StrEnum):
+    """Заявка → Подтверждена → Завершена; из первых двух — Отменена (БП §5)."""
+
+    requested = "requested"
+    confirmed = "confirmed"
+    completed = "completed"
+    cancelled = "cancelled"
+
+
+class CancelledBy(enum.StrEnum):
+    """Кто отменил запись; system — при архивировании питомца (Р-51)."""
+
+    owner = "owner"
+    clinic = "clinic"
+    system = "system"
+
+
+# Причина обращения -> тип события в календаре (БП §5)
+REASON_CATEGORY: dict[AppointmentReason, EventCategory] = {
+    AppointmentReason.checkup: EventCategory.routine,
+    AppointmentReason.vaccination: EventCategory.prevention,
+    AppointmentReason.illness: EventCategory.treatment,
+    AppointmentReason.follow_up: EventCategory.treatment,
+    AppointmentReason.other: EventCategory.routine,
+}
+
+
 def pg_enum(py_enum: type[enum.Enum], name: str) -> Enum:
     """Тип колонки: хранить в БД значения ("owner"), а не имена членов enum."""
     return Enum(py_enum, name=name, values_callable=lambda e: [m.value for m in e])
@@ -59,3 +119,9 @@ pet_sex = pg_enum(PetSex, "pet_sex")
 condition_kind = pg_enum(ConditionKind, "condition_kind")
 level = pg_enum(Level, "level")
 data_source = pg_enum(DataSource, "data_source")
+reminder_source = pg_enum(ReminderSource, "reminder_source")
+reminder_status = pg_enum(ReminderStatus, "reminder_status")
+event_category = pg_enum(EventCategory, "event_category")
+appointment_reason = pg_enum(AppointmentReason, "appointment_reason")
+appointment_status = pg_enum(AppointmentStatus, "appointment_status")
+cancelled_by = pg_enum(CancelledBy, "cancelled_by")

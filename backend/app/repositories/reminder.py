@@ -1,0 +1,87 @@
+"""Запросы к таблице reminders."""
+
+from collections.abc import Sequence
+from datetime import date, datetime, time, timedelta
+from typing import Any, cast
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import CursorResult, delete, func, select
+
+from app.core.config import settings
+from app.models.enums import ReminderStatus
+from app.models.pet import Pet
+from app.models.reminder import Reminder
+from app.repositories.base import BaseRepository
+
+
+def _start_of_day(day: date) -> datetime:
+    """Начало дня по Москве: фильтры дат в API — календарные дни по Москве (Р-60)."""
+    return datetime.combine(day, time.min, tzinfo=ZoneInfo(settings.timezone))
+
+
+class ReminderRepository(BaseRepository[Reminder]):
+    model = Reminder
+
+    def list_for_owner(
+        self,
+        owner_id: int,
+        *,
+        pet_id: int | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        status: ReminderStatus | None = None,
+        prescription_id: int | None = None,
+    ) -> Sequence[Reminder]:
+        """Дела питомцев владельца, в том числе архивных (Р-60).
+
+        Фильтры необязательны и складываются через «и»; даты включительно, по Москве.
+        Порядок — по плановому времени, в одно время — по id.
+        """
+        stmt = select(Reminder).join(Pet, Pet.id == Reminder.pet_id).where(Pet.owner_id == owner_id)
+        if pet_id is not None:
+            stmt = stmt.where(Reminder.pet_id == pet_id)
+        if date_from is not None:
+            stmt = stmt.where(Reminder.due_at >= _start_of_day(date_from))
+        if date_to is not None:
+            stmt = stmt.where(Reminder.due_at < _start_of_day(date_to + timedelta(days=1)))
+        if status is not None:
+            stmt = stmt.where(Reminder.status == status)
+        if prescription_id is not None:
+            stmt = stmt.where(Reminder.prescription_id == prescription_id)
+        return self.session.scalars(stmt.order_by(Reminder.due_at, Reminder.id)).all()
+
+    def get_owned(
+        self, reminder_id: int, owner_id: int, *, for_update: bool = False
+    ) -> Reminder | None:
+        """Дело, только если его питомец этого владельца (иначе API отдаёт 404)."""
+        stmt = (
+            select(Reminder)
+            .join(Pet, Pet.id == Reminder.pet_id)
+            .where(Reminder.id == reminder_id, Pet.owner_id == owner_id)
+        )
+        if for_update:
+            stmt = stmt.with_for_update(of=Reminder)
+        return self.session.scalars(stmt).one_or_none()
+
+    def delete_pending_for_pet(self, pet_id: int) -> int:
+        """Архивирование питомца удаляет его запланированные дела — свои и курса (Р-02).
+
+        Отмеченные остаются в истории. Возвращает число удалённых — deleted_reminders в ответе.
+        """
+        stmt = delete(Reminder).where(
+            Reminder.pet_id == pet_id, Reminder.status == ReminderStatus.pending
+        )
+        result = cast(CursorResult[Any], self.session.execute(stmt))
+        return result.rowcount
+
+    def progress(self, prescription_id: int) -> dict[ReminderStatus, int]:
+        """Прогресс курса: сколько дел в каждом статусе (просроченные — в pending, Р-63)."""
+        stmt = (
+            select(Reminder.status, func.count())
+            .where(Reminder.prescription_id == prescription_id)
+            .group_by(Reminder.status)
+        )
+        counts = {status: 0 for status in ReminderStatus}
+        for status, count in self.session.execute(stmt).tuples():
+            counts[status] = count
+        return counts
