@@ -71,6 +71,43 @@ class EventCategory(enum.StrEnum):
     prevention = "prevention"
 
 
+class AppointmentReason(enum.StrEnum):
+    """Причина обращения — справочник (БП §5)."""
+
+    checkup = "checkup"
+    vaccination = "vaccination"
+    illness = "illness"
+    follow_up = "follow_up"
+    other = "other"
+
+
+class AppointmentStatus(enum.StrEnum):
+    """Заявка → Подтверждена → Завершена; из первых двух — Отменена (БП §5)."""
+
+    requested = "requested"
+    confirmed = "confirmed"
+    completed = "completed"
+    cancelled = "cancelled"
+
+
+class CancelledBy(enum.StrEnum):
+    """Кто отменил запись; system — при архивировании питомца (Р-51)."""
+
+    owner = "owner"
+    clinic = "clinic"
+    system = "system"
+
+
+# Причина обращения -> тип события в календаре (БП §5)
+REASON_CATEGORY: dict[AppointmentReason, EventCategory] = {
+    AppointmentReason.checkup: EventCategory.routine,
+    AppointmentReason.vaccination: EventCategory.prevention,
+    AppointmentReason.illness: EventCategory.treatment,
+    AppointmentReason.follow_up: EventCategory.treatment,
+    AppointmentReason.other: EventCategory.routine,
+}
+
+
 def pg_enum(py_enum: type[enum.Enum], name: str) -> Enum:
     """Тип колонки: хранить в БД значения ("owner"), а не имена членов enum."""
     return Enum(py_enum, name=name, values_callable=lambda e: [m.value for m in e])
@@ -85,3 +122,6 @@ data_source = pg_enum(DataSource, "data_source")
 reminder_source = pg_enum(ReminderSource, "reminder_source")
 reminder_status = pg_enum(ReminderStatus, "reminder_status")
 event_category = pg_enum(EventCategory, "event_category")
+appointment_reason = pg_enum(AppointmentReason, "appointment_reason")
+appointment_status = pg_enum(AppointmentStatus, "appointment_status")
+cancelled_by = pg_enum(CancelledBy, "cancelled_by")
