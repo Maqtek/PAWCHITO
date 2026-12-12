@@ -1,8 +1,7 @@
 """Здоровье питомца: особенности, дневник, прививки (этап 6).
 
 source — кто внёс запись. Запись клиники владелец не меняет (Р-47).
-Привязка записи клиники к приёму (appointment_id) появится на этапе 9:
-таблицы записей к врачу пока нет.
+У прививки клиники есть appointment_id — приём, на котором её внесли (этап 9).
 """
 
 import datetime as dt
@@ -91,6 +90,8 @@ class Vaccination(IdMixin, CreatedAtMixin, Base):
         CheckConstraint("date >= '1900-01-01'", name="date"),
         # следующая — строго позже; может быть в прошлом: прививка просрочена
         CheckConstraint("next_date IS NULL OR next_date > date", name="next_date"),
+        # приём указан только у прививки клиники; у прививок владельца — NULL
+        CheckConstraint("appointment_id IS NULL OR source = 'clinic'", name="appointment"),
     )
 
     pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), index=True)
@@ -98,5 +99,8 @@ class Vaccination(IdMixin, CreatedAtMixin, Base):
     date: Mapped[dt.date]
     next_date: Mapped[dt.date | None]
     source: Mapped[DataSource] = mapped_column(data_source, server_default=DataSource.owner.value)
+    appointment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("appointments.id", ondelete="RESTRICT"), index=True
+    )
 
     pet: Mapped["Pet"] = relationship()

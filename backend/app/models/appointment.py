@@ -1,6 +1,7 @@
-"""Запись к врачу (этап 7; БП §5, Р-48–Р-53).
+"""Запись к врачу (этап 7; БП §5, Р-48–Р-53) и итог приёма (этап 9; БП §6, Р-56).
 
-Итог приёма (заключение, рекомендации, статус ухода, рецепты) добавит этап 9.
+Итог хранится в самой записи: заключение, рекомендации, статус ухода, время завершения.
+Рецепты — отдельная таблица prescriptions, прививки клиники ссылаются на запись.
 """
 
 from datetime import datetime, timedelta
@@ -15,15 +16,18 @@ from app.models.enums import (
     AppointmentReason,
     AppointmentStatus,
     CancelledBy,
+    CareStatus,
     EventCategory,
     appointment_reason,
     appointment_status,
     cancelled_by,
+    care_status,
 )
 
 if TYPE_CHECKING:
     from app.models.clinic import Clinic
     from app.models.pet import Pet
+    from app.models.prescription import Prescription
     from app.models.vet import Vet
 
 SLOT = timedelta(minutes=30)
@@ -59,6 +63,22 @@ class Appointment(IdMixin, CreatedAtMixin, Base):
             "AND (clinic_comment IS NULL OR char_length(clinic_comment) BETWEEN 1 AND 500)",
             name="clinic_comment",
         ),
+        # итог есть ровно у завершённой записи: время завершения, заключение и статус ухода
+        CheckConstraint(
+            "(status = 'completed') = (completed_at IS NOT NULL) "
+            "AND (completed_at IS NULL) = (conclusion IS NULL) "
+            "AND (completed_at IS NULL) = (care_status IS NULL) "
+            "AND (recommendations IS NULL OR completed_at IS NOT NULL)",
+            name="outcome",
+        ),
+        CheckConstraint(
+            "conclusion IS NULL OR char_length(conclusion) BETWEEN 1 AND 2000", name="conclusion"
+        ),
+        # пустые рекомендации API сохраняет как NULL
+        CheckConstraint(
+            "recommendations IS NULL OR char_length(recommendations) BETWEEN 1 AND 2000",
+            name="recommendations",
+        ),
         # один врач, одно время — одна активная запись; отменённые и завершённые не мешают
         Index(
             "uq_appointments_vet_slot",
@@ -85,6 +105,11 @@ class Appointment(IdMixin, CreatedAtMixin, Base):
     cancelled_by: Mapped[CancelledBy | None] = mapped_column(cancelled_by)
     cancelled_at: Mapped[datetime | None]
     clinic_comment: Mapped[str | None]  # причина отмены клиникой — для владельца
+    # итог приёма (этап 9); после сохранения не редактируется
+    conclusion: Mapped[str | None]
+    recommendations: Mapped[str | None]
+    care_status: Mapped[CareStatus | None] = mapped_column(care_status)
+    completed_at: Mapped[datetime | None]
 
     pet: Mapped["Pet"] = relationship()
     clinic: Mapped["Clinic"] = relationship()
@@ -93,6 +118,12 @@ class Appointment(IdMixin, CreatedAtMixin, Base):
         primaryjoin="Appointment.vet_id == Vet.id",
         foreign_keys="Appointment.vet_id",
         viewonly=True,
+    )
+
+    # passive_deletes="all": удаление записи с рецептами запрещает сама база (RESTRICT),
+    # а SQLAlchemy не пытается поставить рецептам appointment_id = NULL
+    prescriptions: Mapped[list["Prescription"]] = relationship(
+        back_populates="appointment", order_by="Prescription.id", passive_deletes="all"
     )
 
     @property
@@ -112,3 +143,7 @@ class Appointment(IdMixin, CreatedAtMixin, Base):
     def has_started(self, now: datetime) -> bool:
         """Время приёма наступило: владелец уже не отменяет (Р-48)."""
         return self.slot_start <= now
+
+    def can_add_outcome(self, now: datetime) -> bool:
+        """Итог — у подтверждённой записи, время которой наступило; повторно нельзя (Р-56)."""
+        return self.status == AppointmentStatus.confirmed and self.has_started(now)

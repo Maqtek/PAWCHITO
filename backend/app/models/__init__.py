@@ -10,6 +10,7 @@ from app.models.enums import (
     AppointmentReason,
     AppointmentStatus,
     CancelledBy,
+    CareStatus,
     ConditionKind,
     DataSource,
     EventCategory,
@@ -24,6 +25,7 @@ from app.models.enums import (
 from app.models.health import Observation, PetCondition, Vaccination
 from app.models.notification import Notification
 from app.models.pet import Pet
+from app.models.prescription import Prescription
 from app.models.refresh_token import RefreshToken
 from app.models.reminder import Reminder
 from app.models.user import User
@@ -36,6 +38,7 @@ __all__ = [
     "ArchivedMixin",
     "Base",
     "CancelledBy",
+    "CareStatus",
     "Clinic",
     "ConditionKind",
     "CreatedAtMixin",
@@ -50,6 +53,7 @@ __all__ = [
     "PetCondition",
     "PetSex",
     "PetSpecies",
+    "Prescription",
     "RefreshToken",
     "Reminder",
     "ReminderSource",

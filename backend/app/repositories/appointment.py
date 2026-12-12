@@ -65,3 +65,12 @@ class AppointmentRepository(BaseRepository[Appointment]):
             appointment.cancelled_at = at
         self.session.flush()
         return cancelled
+
+    def has_completed(self, pet_id: int, clinic_id: int) -> bool:
+        """Есть ли завершённый приём питомца в этой клинике: без него карточку не меняют (Р-57)."""
+        stmt = select(Appointment.id).where(
+            Appointment.pet_id == pet_id,
+            Appointment.clinic_id == clinic_id,
+            Appointment.status == AppointmentStatus.completed,
+        )
+        return self.session.scalars(stmt.limit(1)).first() is not None
