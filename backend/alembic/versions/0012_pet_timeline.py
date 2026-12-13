@@ -28,6 +28,7 @@ UNION ALL
 SELECT a.pet_id, 'prescription'::text, p.id, p.start_date, 2
 FROM prescriptions p
 JOIN appointments a ON a.id = p.appointment_id
+WHERE a.status = 'completed'
 UNION ALL
 SELECT v.pet_id, 'vaccination'::text, v.id, v.date, 3
 FROM vaccinations v

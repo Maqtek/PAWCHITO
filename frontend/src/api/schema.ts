@@ -15,7 +15,6 @@ type Generated = GeneratedComponents['schemas']
 type Json<T> = { headers: { [name: string]: unknown }; content: { 'application/json': T } }
 type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
 type ClinicPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
-type PetPath = { query?: never; header?: never; path: { pet_id: number }; cookie?: never }
 type PrescriptionPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type Body<T> = { content: { 'application/json': T } }
 
@@ -83,16 +82,12 @@ export interface components {
     Appointment: Generated['AppointmentOut']
     AppointmentCreate: Generated['AppointmentCreate']
     /** Тип элемента ленты истории; в один день элементы идут в этом порядке: приём, курс, прививка, наблюдение (Р-66). */
-    TimelineItemType: 'appointment' | 'prescription' | 'vaccination' | 'observation'
-    /**
-     * Элемент ленты истории (Р-66), date — YYYY-MM-DD: у наблюдения и прививки — их дата, у приёма — день приёма
-     * по Москве, у курса — дата начала рецепта. Приёмы — только завершённые с итогом.
-     */
+    TimelineItemType: components['schemas']['TimelineItem']['type']
     TimelineItem:
-      | { type: 'appointment'; date: string; data: components['schemas']['Appointment'] }
-      | { type: 'prescription'; date: string; data: components['schemas']['Prescription'] }
-      | { type: 'vaccination'; date: string; data: components['schemas']['Vaccination'] }
-      | { type: 'observation'; date: string; data: components['schemas']['Observation'] }
+      | Generated['TimelineAppointment']
+      | Generated['TimelinePrescription']
+      | Generated['TimelineVaccination']
+      | Generated['TimelineObservation']
     /** Клиника: часы ЧЧ:ММ одинаковы для всех рабочих дней; work_days — 1 (понедельник) … 7 (воскресенье). */
     Clinic: Generated['ClinicOut']
     ClinicAccount: { id: number; email: string; is_active: boolean }
@@ -161,26 +156,6 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
-  '/pets/{pet_id}/timeline': {
-    parameters: PetPath
-    get: {
-      parameters: {
-        /** before — YYYY-MM-DD, элементы строго раньше этой даты; limit — от 1 до 100, по умолчанию 50 (Р-66). */
-        query?: { before?: string; limit?: number }
-        header?: never
-        path: { pet_id: number }
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['TimelineItem'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
   '/prescriptions/{id}/progress': {
     parameters: PrescriptionPath
     get: {

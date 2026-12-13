@@ -2044,6 +2044,138 @@
         }
       }
     },
+    "/pets/{pet_id}/timeline": {
+      "get": {
+        "tags": [
+          "pets"
+        ],
+        "summary": "List Pet Timeline",
+        "operationId": "list_pet_timeline_api_pets__pet_id__timeline_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pet_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pet Id"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/TimelineAppointment"
+                      },
+                      {
+                        "$ref": "#/components/schemas/TimelinePrescription"
+                      },
+                      {
+                        "$ref": "#/components/schemas/TimelineVaccination"
+                      },
+                      {
+                        "$ref": "#/components/schemas/TimelineObservation"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "type",
+                      "mapping": {
+                        "appointment": "#/components/schemas/TimelineAppointment",
+                        "prescription": "#/components/schemas/TimelinePrescription",
+                        "vaccination": "#/components/schemas/TimelineVaccination",
+                        "observation": "#/components/schemas/TimelineObservation"
+                      }
+                    }
+                  },
+                  "title": "Response List Pet Timeline Api Pets  Pet Id  Timeline Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/clinics": {
       "get": {
         "tags": [
@@ -6686,6 +6818,102 @@
           "slot_end"
         ],
         "title": "SlotOut"
+      },
+      "TimelineAppointment": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "appointment",
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AppointmentOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "date",
+          "data"
+        ],
+        "title": "TimelineAppointment"
+      },
+      "TimelineObservation": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "observation",
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ObservationOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "date",
+          "data"
+        ],
+        "title": "TimelineObservation"
+      },
+      "TimelinePrescription": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "prescription",
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PrescriptionOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "date",
+          "data"
+        ],
+        "title": "TimelinePrescription"
+      },
+      "TimelineVaccination": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "vaccination",
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "data": {
+            "$ref": "#/components/schemas/VaccinationOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "date",
+          "data"
+        ],
+        "title": "TimelineVaccination"
       },
       "TokenOut": {
         "properties": {

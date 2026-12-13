@@ -524,6 +524,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pets/{pet_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Pet Timeline */
+        get: operations["list_pet_timeline_api_pets__pet_id__timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clinics": {
         parameters: {
             query?: never;
@@ -1708,6 +1725,62 @@ export interface components {
              * Format: date-time
              */
             slot_end: string;
+        };
+        /** TimelineAppointment */
+        TimelineAppointment: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "appointment";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            data: components["schemas"]["AppointmentOut"];
+        };
+        /** TimelineObservation */
+        TimelineObservation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "observation";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            data: components["schemas"]["ObservationOut"];
+        };
+        /** TimelinePrescription */
+        TimelinePrescription: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "prescription";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            data: components["schemas"]["PrescriptionOut"];
+        };
+        /** TimelineVaccination */
+        TimelineVaccination: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "vaccination";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            data: components["schemas"]["VaccinationOut"];
         };
         /**
          * TokenOut
@@ -3133,6 +3206,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppointmentOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pet_timeline_api_pets__pet_id__timeline_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["TimelineAppointment"] | components["schemas"]["TimelinePrescription"] | components["schemas"]["TimelineVaccination"] | components["schemas"]["TimelineObservation"])[];
                 };
             };
             /** @description Unauthorized */
