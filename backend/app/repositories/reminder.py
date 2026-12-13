@@ -1,5 +1,6 @@
 """Запросы к таблице reminders."""
 
+from collections import defaultdict
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any, cast
@@ -124,12 +125,21 @@ class ReminderRepository(BaseRepository[Reminder]):
 
     def progress(self, prescription_id: int) -> dict[ReminderStatus, int]:
         """Прогресс курса: сколько дел в каждом статусе (просроченные — в pending, Р-63)."""
+        counts = self.progress_by_prescription([prescription_id]).get(prescription_id, {})
+        return {status: counts.get(status, 0) for status in ReminderStatus}
+
+    def progress_by_prescription(
+        self, prescription_ids: Sequence[int]
+    ) -> dict[int, dict[ReminderStatus, int]]:
+        if not prescription_ids:
+            return {}
         stmt = (
-            select(Reminder.status, func.count())
-            .where(Reminder.prescription_id == prescription_id)
-            .group_by(Reminder.status)
+            select(Reminder.prescription_id, Reminder.status, func.count())
+            .where(Reminder.prescription_id.in_(prescription_ids))
+            .group_by(Reminder.prescription_id, Reminder.status)
         )
-        counts = {status: 0 for status in ReminderStatus}
-        for status, count in self.session.execute(stmt).tuples():
-            counts[status] = count
-        return counts
+        result: dict[int, dict[ReminderStatus, int]] = defaultdict(dict)
+        for prescription_id, status, count in self.session.execute(stmt):
+            if prescription_id is not None:
+                result[prescription_id][status] = count
+        return dict(result)
