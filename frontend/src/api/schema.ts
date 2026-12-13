@@ -16,7 +16,6 @@ type Json<T> = { headers: { [name: string]: unknown }; content: { 'application/j
 type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
 type PetPath = { query?: never; header?: never; path: { pet_id: number }; cookie?: never }
 type PrescriptionPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
-type Body<T> = { content: { 'application/json': T } }
 
 export interface components {
   schemas: {
