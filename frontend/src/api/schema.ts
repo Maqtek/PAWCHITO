@@ -14,7 +14,6 @@ type Generated = GeneratedComponents['schemas']
 
 type Json<T> = { headers: { [name: string]: unknown }; content: { 'application/json': T } }
 type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
-type PetPath = { query?: never; header?: never; path: { pet_id: number }; cookie?: never }
 type PrescriptionPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 
 export interface components {
@@ -66,16 +65,12 @@ export interface components {
     Appointment: Generated['AppointmentOut']
     AppointmentCreate: Generated['AppointmentCreate']
     /** Тип элемента ленты истории; в один день элементы идут в этом порядке: приём, курс, прививка, наблюдение (Р-66). */
-    TimelineItemType: 'appointment' | 'prescription' | 'vaccination' | 'observation'
-    /**
-     * Элемент ленты истории (Р-66), date — YYYY-MM-DD: у наблюдения и прививки — их дата, у приёма — день приёма
-     * по Москве, у курса — дата начала рецепта. Приёмы — только завершённые с итогом.
-     */
+    TimelineItemType: components['schemas']['TimelineItem']['type']
     TimelineItem:
-      | { type: 'appointment'; date: string; data: components['schemas']['Appointment'] }
-      | { type: 'prescription'; date: string; data: components['schemas']['Prescription'] }
-      | { type: 'vaccination'; date: string; data: components['schemas']['Vaccination'] }
-      | { type: 'observation'; date: string; data: components['schemas']['Observation'] }
+      | Generated['TimelineAppointment']
+      | Generated['TimelinePrescription']
+      | Generated['TimelineVaccination']
+      | Generated['TimelineObservation']
     /** Клиника: часы ЧЧ:ММ одинаковы для всех рабочих дней; work_days — 1 (понедельник) … 7 (воскресенье). */
     Clinic: Generated['ClinicOut']
     ClinicAccount: Generated['ClinicAccountOut']
@@ -124,46 +119,11 @@ export interface components {
       next_appointment: components['schemas']['Appointment'] | null
     }
     /** Событие календаря — запланированное дело: поля для отметки и удаления без второго запроса (Р-65). */
-    CalendarReminderEvent: {
-      type: 'reminder'
-      id: number
-      at: string
-      title: string
-      category: components['schemas']['EventCategory']
-      status: components['schemas']['ReminderStatus']
-      is_overdue: boolean
-      source: components['schemas']['ReminderSource']
-      repeat_interval_days: number | null
-    }
-    /** Запись «Заявка» или «Подтверждена»: title — причина обращения, category — по причине (БП §5). */
-    CalendarAppointmentEvent: {
-      type: 'appointment'
-      id: number
-      at: string
-      title: string
-      category: components['schemas']['EventCategory']
-      status: components['schemas']['AppointmentStatus']
-      clinic: components['schemas']['ClinicRef']
-      vet: components['schemas']['VetRef']
-    }
-    /** Срок следующей прививки: id — прививки, at — дата YYYY-MM-DD, title — название, category — prevention. */
-    CalendarVaccinationEvent: {
-      type: 'vaccination_due'
-      id: number
-      at: string
-      title: string
-      category: components['schemas']['EventCategory']
-    }
-    CalendarEvent:
-      | components['schemas']['CalendarReminderEvent']
-      | components['schemas']['CalendarAppointmentEvent']
-      | components['schemas']['CalendarVaccinationEvent']
-    /** today — с просроченными делами, later — с послезавтра по сегодня + 30 дней (Р-65). */
-    Calendar: {
-      today: components['schemas']['CalendarEvent'][]
-      tomorrow: components['schemas']['CalendarEvent'][]
-      later: components['schemas']['CalendarEvent'][]
-    }
+    CalendarReminderEvent: Generated['CalendarReminderEvent']
+    CalendarAppointmentEvent: Generated['CalendarAppointmentEvent']
+    CalendarVaccinationEvent: Generated['CalendarVaccinationEvent']
+    CalendarEvent: Generated['CalendarOut']['today'][number]
+    Calendar: Generated['CalendarOut']
     /** Ответы 4xx, кроме 422: в openapi.json их нет — FastAPI описывает только 422. */
     Error: { detail: string }
     /** Ответ 422 — формат FastAPI, общий для всех эндпоинтов. */
@@ -175,26 +135,6 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
-  '/pets/{pet_id}/timeline': {
-    parameters: PetPath
-    get: {
-      parameters: {
-        /** before — YYYY-MM-DD, элементы строго раньше этой даты; limit — от 1 до 100, по умолчанию 50 (Р-66). */
-        query?: { before?: string; limit?: number }
-        header?: never
-        path: { pet_id: number }
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['TimelineItem'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
   '/prescriptions/{id}/progress': {
     parameters: PrescriptionPath
     get: {
@@ -215,20 +155,6 @@ interface ManualPaths {
       requestBody?: never
       responses: {
         200: Json<Schemas['HomeSummary']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/calendar': {
-    parameters: NoParams
-    get: {
-      parameters: { query: { pet_id: number }; header?: never; path?: never; cookie?: never }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Calendar']>
         401: Json<Schemas['Error']>
         403: Json<Schemas['Error']>
         404: Json<Schemas['Error']>

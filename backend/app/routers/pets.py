@@ -1,7 +1,8 @@
 from datetime import date, datetime
+from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from fastapi.exceptions import RequestValidationError
 
 from app.core.config import settings
@@ -14,6 +15,7 @@ from app.repositories.health import (
     VaccinationRepository,
 )
 from app.repositories.pet import PetRepository
+from app.repositories.timeline import TIMELINE_LIMIT, TIMELINE_MAX_LIMIT
 from app.routers.deps import (
     AppointmentServiceDep,
     BookingNow,
@@ -24,6 +26,7 @@ from app.routers.deps import (
 )
 from app.schemas.appointment import AppointmentOut
 from app.schemas.condition import ConditionCreate, ConditionOut, ConditionUpdate
+from app.schemas.dates import CalendarDate
 from app.schemas.errors import error_responses
 from app.schemas.observation import (
     EMPTY_MESSAGE,
@@ -33,9 +36,11 @@ from app.schemas.observation import (
     ObservationUpdate,
 )
 from app.schemas.pet import PetArchived, PetCreate, PetOut, PetUpdate
+from app.schemas.timeline import TimelineItem
 from app.schemas.vaccination import VaccinationCreate, VaccinationOut, VaccinationUpdate
 from app.services.appointments import AppointmentNotFoundError
 from app.services.pets import PetNotFoundError
+from app.services.timeline import get_pet_timeline
 
 router = APIRouter(prefix="/pets", tags=["pets"])
 
@@ -277,3 +282,17 @@ def list_pet_appointments(
     except AppointmentNotFoundError:
         raise HTTPException(404, "Питомец не найден") from None
     return service.outputs(rows)
+
+
+@router.get("/{pet_id}/timeline", responses=error_responses(401, 403, 404))
+def list_pet_timeline(
+    pet_id: int,
+    owner: OwnerUser,
+    db: DbSession,
+    before: CalendarDate | None = None,
+    limit: Annotated[int, Query(ge=1, le=TIMELINE_MAX_LIMIT)] = TIMELINE_LIMIT,
+) -> list[TimelineItem]:
+    try:
+        return get_pet_timeline(db, owner.id, pet_id, before, limit)
+    except PetNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Питомец не найден") from None

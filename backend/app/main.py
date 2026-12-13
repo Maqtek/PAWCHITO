@@ -10,6 +10,7 @@ from app.core.validation import validation_exception_handler
 from app.routers.admin import router as admin_router
 from app.routers.appointments import router as appointments_router
 from app.routers.auth import router as auth_router
+from app.routers.calendar import router as calendar_router
 from app.routers.clinic_appointments import router as clinic_appointments_router
 from app.routers.clinic_pets import router as clinic_pets_router
 from app.routers.errors import too_many_attempts_handler
@@ -53,3 +54,4 @@ app.include_router(clinic_appointments_router, prefix=API_PREFIX)
 app.include_router(clinic_pets_router, prefix=API_PREFIX)
 app.include_router(notifications_router, prefix=API_PREFIX)
 app.include_router(reminders_router, prefix=API_PREFIX)
+app.include_router(calendar_router, prefix=API_PREFIX)
