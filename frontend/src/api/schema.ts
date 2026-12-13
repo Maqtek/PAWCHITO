@@ -40,16 +40,7 @@ export interface components {
     ReminderSource: 'prescription' | 'custom'
     ReminderStatus: 'pending' | 'done' | 'skipped'
     /** События из БП §9; перенос (расш.) и итог с изменением данных — этапы 9 и 13. */
-    NotificationType:
-      | 'appointment_requested'
-      | 'appointment_cancelled_by_owner'
-      | 'appointment_cancelled_pet_archived'
-      | 'appointment_confirmed'
-      | 'appointment_cancelled_by_clinic'
-      | 'appointment_cancelled_clinic_unavailable'
-      | 'outcome_added'
-      | 'pet_updated_by_clinic'
-      | 'appointment_rescheduled'
+    NotificationType: Generated['NotificationType']
     /** UserOut из openapi.json. full_name схема допускает null — имя показывать через displayName. */
     User: Generated['UserOut']
     ClinicRef: { id: number; name: string }
@@ -132,17 +123,10 @@ export interface components {
     Vet: Generated['VetOut']
     VetCreate: Generated['VetCreate']
     VetUpdate: Generated['VetUpdate']
-    UnreadCount: { unread_count: number }
+    UnreadCount: Generated['UnreadCount']
     /** Текст собирает сервер, link — путь во фронте (Р-55). */
-    Notification: {
-      id: number
-      type: components['schemas']['NotificationType']
-      text: string
-      link: string
-      created_at: string
-      read_at: string | null
-    }
-    NotificationList: { unread_count: number; items: components['schemas']['Notification'][] }
+    Notification: Generated['NotificationOut']
+    NotificationList: Generated['NotificationList']
     ClinicAppointmentCancel: Generated['ClinicAppointmentCancel']
     /** Карточка питомца для клиники (Р-54). */
     ClinicPetCard: Generated['ClinicPetCard']
@@ -414,43 +398,6 @@ interface ManualPaths {
         404: Json<Schemas['Error']>
         422: Json<Schemas['HTTPValidationError']>
       }
-    }
-  }
-  '/notifications/unread-count': {
-    parameters: NoParams
-    get: {
-      parameters: NoParams
-      requestBody?: never
-      responses: { 200: Json<Schemas['UnreadCount']>; 401: Json<Schemas['Error']>; 403: Json<Schemas['Error']> }
-    }
-  }
-  '/notifications': {
-    parameters: NoParams
-    get: {
-      parameters: { query?: { limit?: number }; header?: never; path?: never; cookie?: never }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['NotificationList']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/notifications/{id}/read': {
-    parameters: AppointmentPath
-    post: {
-      parameters: AppointmentPath
-      requestBody?: never
-      responses: { 204: NoContent; 401: Json<Schemas['Error']>; 403: Json<Schemas['Error']>; 404: Json<Schemas['Error']> }
-    }
-  }
-  '/notifications/read-all': {
-    parameters: NoParams
-    post: {
-      parameters: NoParams
-      requestBody?: never
-      responses: { 204: NoContent; 401: Json<Schemas['Error']>; 403: Json<Schemas['Error']> }
     }
   }
   '/clinic/appointments/{id}/outcome': {
