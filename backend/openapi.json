@@ -4492,6 +4492,160 @@
           }
         }
       }
+    },
+    "/home/summary": {
+      "get": {
+        "tags": [
+          "home"
+        ],
+        "summary": "Home Summary",
+        "operationId": "home_summary_api_home_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pet_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pet Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/prescriptions/{id}/progress": {
+      "get": {
+        "tags": [
+          "prescriptions"
+        ],
+        "summary": "Prescription Progress",
+        "operationId": "prescription_progress_api_prescriptions__id__progress_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrescriptionProgress"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5632,6 +5786,83 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HomeCourse": {
+        "properties": {
+          "prescription_id": {
+            "type": "integer",
+            "title": "Prescription Id"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "drug": {
+            "type": "string",
+            "title": "Drug"
+          },
+          "dosage": {
+            "type": "string",
+            "title": "Dosage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prescription_id",
+          "total",
+          "done",
+          "skipped",
+          "drug",
+          "dosage"
+        ],
+        "title": "HomeCourse"
+      },
+      "HomeSummary": {
+        "properties": {
+          "pet": {
+            "$ref": "#/components/schemas/PetOut"
+          },
+          "active_courses": {
+            "items": {
+              "$ref": "#/components/schemas/HomeCourse"
+            },
+            "type": "array",
+            "title": "Active Courses"
+          },
+          "today": {
+            "items": {
+              "$ref": "#/components/schemas/ReminderOut"
+            },
+            "type": "array",
+            "title": "Today"
+          },
+          "next_appointment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppointmentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "pet",
+          "active_courses",
+          "today",
+          "next_appointment"
+        ],
+        "title": "HomeSummary"
+      },
       "Level": {
         "type": "string",
         "enum": [
@@ -6469,6 +6700,39 @@
           "start_date"
         ],
         "title": "PrescriptionOut"
+      },
+      "PrescriptionProgress": {
+        "properties": {
+          "prescription_id": {
+            "type": "integer",
+            "title": "Prescription Id"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prescription_id",
+          "total",
+          "done",
+          "skipped",
+          "pending"
+        ],
+        "title": "PrescriptionProgress"
       },
       "RecoverIn": {
         "properties": {
