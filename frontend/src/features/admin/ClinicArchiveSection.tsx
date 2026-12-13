@@ -41,8 +41,8 @@ export function ClinicArchiveSection({ clinic, onStatus }: ClinicArchiveSectionP
       await saveClinic(
         queryClient,
         unwrap(
-          api.POST('/admin/clinics/{id}/restore', {
-            params: { path: { id: clinic.id } },
+          api.POST('/admin/clinics/{clinic_id}/restore', {
+            params: { path: { clinic_id: clinic.id } },
           }),
         ),
         clinic.id,
@@ -132,8 +132,8 @@ function ArchiveConfirm({ clinic, onBusyChange, onCancel, onArchived }: ArchiveC
       const result = await saveClinic(
         queryClient,
         unwrap(
-          api.POST('/admin/clinics/{id}/archive', {
-            params: { path: { id: clinic.id } },
+          api.POST('/admin/clinics/{clinic_id}/archive', {
+            params: { path: { clinic_id: clinic.id } },
           }),
         ),
         clinic.id,

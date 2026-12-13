@@ -105,7 +105,7 @@ export const adminClinicsQuery = queryOptions({
 export const adminClinicQuery = (id: number) =>
   queryOptions({
     queryKey: queryKeys.adminClinic(id),
-    queryFn: () => unwrap(api.GET('/admin/clinics/{id}', { params: { path: { id } } })),
+    queryFn: () => unwrap(api.GET('/admin/clinics/{clinic_id}', { params: { path: { clinic_id: id } } })),
   })
 
 /** Врачи своей клиники вместе с архивными: страница делит их на вкладки сама. */

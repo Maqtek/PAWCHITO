@@ -15,7 +15,6 @@ type Generated = GeneratedComponents['schemas']
 type Json<T> = { headers: { [name: string]: unknown }; content: { 'application/json': T } }
 type NoContent = { headers: { [name: string]: unknown }; content?: never }
 type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
-type ClinicPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type PetPath = { query?: never; header?: never; path: { pet_id: number }; cookie?: never }
 type ReminderPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type PrescriptionPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
@@ -42,7 +41,7 @@ export interface components {
     NotificationType: Generated['NotificationType']
     /** UserOut из openapi.json. full_name схема допускает null — имя показывать через displayName. */
     User: Generated['UserOut']
-    ClinicRef: { id: number; name: string }
+    ClinicRef: Generated['ClinicRef']
     Pet: Generated['PetOut']
     PetCreate: Generated['PetCreate']
     PetUpdate: Generated['PetUpdate']
@@ -61,27 +60,12 @@ export interface components {
     VaccinationUpdate: Generated['VaccinationUpdate']
     /** Слот врача — 30 минут, время со смещением +03:00. */
     Slot: Generated['SlotOut']
-    PetRef: { id: number; name: string }
-    VetRef: { id: number; full_name: string }
-    Prescription: {
-      id: number
-      drug: string
-      dosage: string
-      /** ЧЧ:ММ приёмов в день. */
-      times: string[]
-      duration_days: number
-      /** YYYY-MM-DD */
-      start_date: string
-    }
+    PetRef: Generated['AppointmentPetRef']
+    VetRef: Generated['AppointmentVetRef']
+    /** Рецепт: times — ЧЧ:ММ приёмов в день, start_date — YYYY-MM-DD. */
+    Prescription: Generated['PrescriptionOut']
     /** Итог приёма — только у завершённой записи (Р-56). */
-    AppointmentOutcome: {
-      conclusion: string
-      recommendations: string | null
-      care_status: components['schemas']['CareStatus']
-      completed_at: string
-      prescriptions: components['schemas']['Prescription'][]
-      vaccinations: components['schemas']['Vaccination'][]
-    }
+    AppointmentOutcome: Generated['AppointmentOutcomeOut']
     Appointment: Generated['AppointmentOut']
     AppointmentCreate: Generated['AppointmentCreate']
     /** Тип элемента ленты истории; в один день элементы идут в этом порядке: приём, курс, прививка, наблюдение (Р-66). */
@@ -105,19 +89,15 @@ export interface components {
       closes_at: string
       work_days: number[]
     }
-    ClinicAccount: { id: number; email: string; is_active: boolean }
-    AdminClinic: components['schemas']['Clinic'] & {
-      archived_at: string | null
-      account: components['schemas']['ClinicAccount'] | null
-      /** Показывается перед скрытием: столько записей будет отменено. */
-      future_appointments_count: number
-    }
-    ClinicCreate: Omit<components['schemas']['Clinic'], 'id'>
-    ClinicUpdate: Partial<components['schemas']['ClinicCreate']>
-    ClinicAccountCreate: { email: string }
-    ClinicAccountCreated: { user: components['schemas']['User']; temporary_password: string }
-    TemporaryPassword: { temporary_password: string }
-    ClinicArchived: { clinic: components['schemas']['AdminClinic']; cancelled_appointments: number }
+    ClinicAccount: Generated['ClinicAccountOut']
+    /** Клиника в админке; future_appointments_count — столько записей отменит скрытие. */
+    AdminClinic: Generated['AdminClinicOut']
+    ClinicCreate: Generated['ClinicIn']
+    ClinicUpdate: Generated['ClinicUpdate']
+    ClinicAccountCreate: Generated['ClinicAccountIn']
+    ClinicAccountCreated: Generated['ClinicAccountCreatedOut']
+    TemporaryPassword: Generated['ClinicPasswordResetOut']
+    ClinicArchived: Generated['ClinicArchivedOut']
     /** Врач клиники: отпуск — флаг без дат (Р-37); specialization: null — не указана. */
     Vet: Generated['VetOut']
     VetCreate: Generated['VetCreate']
@@ -397,102 +377,6 @@ interface ManualPaths {
         404: Json<Schemas['Error']>
         413: Json<Schemas['Error']>
         415: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/admin/clinics': {
-    parameters: NoParams
-    get: {
-      parameters: NoParams
-      requestBody?: never
-      responses: { 200: Json<Schemas['AdminClinic'][]>; 401: Json<Schemas['Error']>; 403: Json<Schemas['Error']> }
-    }
-    post: {
-      parameters: NoParams
-      requestBody: Body<Schemas['ClinicCreate']>
-      responses: {
-        201: Json<Schemas['AdminClinic']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/admin/clinics/{id}': {
-    parameters: ClinicPath
-    get: {
-      parameters: ClinicPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['AdminClinic']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-    patch: {
-      parameters: ClinicPath
-      requestBody: Body<Schemas['ClinicUpdate']>
-      responses: {
-        200: Json<Schemas['AdminClinic']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/admin/clinics/{id}/archive': {
-    parameters: ClinicPath
-    post: {
-      parameters: ClinicPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['ClinicArchived']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/admin/clinics/{id}/restore': {
-    parameters: ClinicPath
-    post: {
-      parameters: ClinicPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['AdminClinic']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/admin/clinics/{id}/account': {
-    parameters: ClinicPath
-    post: {
-      parameters: ClinicPath
-      requestBody: Body<Schemas['ClinicAccountCreate']>
-      responses: {
-        201: Json<Schemas['ClinicAccountCreated']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/admin/clinics/{id}/account/reset-password': {
-    parameters: ClinicPath
-    post: {
-      parameters: ClinicPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['TemporaryPassword']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
       }
     }
   }
