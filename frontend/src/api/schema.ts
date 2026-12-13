@@ -145,12 +145,7 @@ export interface components {
     NotificationList: { unread_count: number; items: components['schemas']['Notification'][] }
     ClinicAppointmentCancel: Generated['ClinicAppointmentCancel']
     /** Карточка питомца для клиники (Р-54). */
-    ClinicPetCard: {
-      pet: components['schemas']['Pet']
-      conditions: components['schemas']['Condition'][]
-      vaccinations: components['schemas']['Vaccination'][]
-      appointments: components['schemas']['Appointment'][]
-    }
+    ClinicPetCard: Generated['ClinicPetCard']
     /** start_date можно не передавать — день приёма (Р-56). */
     PrescriptionCreate: { drug: string; dosage: string; times: string[]; duration_days: number; start_date?: string }
     /** Данные питомца в итоге: вес — наблюдение клиники на день приёма (Р-56). */
@@ -458,19 +453,6 @@ interface ManualPaths {
       responses: { 204: NoContent; 401: Json<Schemas['Error']>; 403: Json<Schemas['Error']> }
     }
   }
-  '/clinic/pets/{pet_id}': {
-    parameters: PetPath
-    get: {
-      parameters: PetPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['ClinicPetCard']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-  }
   '/clinic/appointments/{id}/outcome': {
     parameters: AppointmentPath
     post: {
@@ -498,25 +480,6 @@ interface ManualPaths {
         404: Json<Schemas['Error']>
         413: Json<Schemas['Error']>
         415: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/clinic/pets/{pet_id}/observations': {
-    parameters: PetPath
-    get: {
-      parameters: {
-        query?: { date_from?: string; date_to?: string }
-        header?: never
-        path: { pet_id: number }
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Observation'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
       }
     }
   }

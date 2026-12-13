@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import or_, select
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.models.appointment import ACTIVE_STATUSES, Appointment
 from app.models.enums import AppointmentStatus, CancelledBy
@@ -70,10 +71,21 @@ class AppointmentRepository(BaseRepository[Appointment]):
         return self.session.scalars(stmt.order_by(Appointment.slot_start, Appointment.id)).all()
 
     def list_for_pet(
-        self, pet_id: int, status: AppointmentStatus | None = None
+        self,
+        pet_id: int,
+        status: AppointmentStatus | None = None,
+        *,
+        clinic_id: int | None = None,
     ) -> Sequence[Appointment]:
-        """«Мои записи» питомца: от поздних к ранним (Р-51)."""
+        """История приёмов питомца от поздних к ранним (Р-51, Р-54)."""
         stmt = select(Appointment).where(Appointment.pet_id == pet_id)
+        if clinic_id is not None:
+            stmt = stmt.where(Appointment.clinic_id == clinic_id).options(
+                joinedload(Appointment.pet),
+                joinedload(Appointment.clinic),
+                joinedload(Appointment.vet),
+                selectinload(Appointment.prescriptions),
+            )
         if status is not None:
             stmt = stmt.where(Appointment.status == status)
         stmt = stmt.order_by(Appointment.slot_start.desc(), Appointment.id.desc())
