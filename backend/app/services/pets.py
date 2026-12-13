@@ -2,9 +2,10 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
-from app.models.enums import NotificationType
+from app.models.enums import DataSource, NotificationType
 from app.models.pet import Pet
 from app.repositories.appointment import AppointmentRepository
+from app.repositories.clinic import ClinicRepository
 from app.repositories.health import (
     ObservationRepository,
     PetConditionRepository,
@@ -12,16 +13,20 @@ from app.repositories.health import (
 )
 from app.repositories.pet import PetRepository
 from app.repositories.reminder import ReminderRepository
-from app.schemas.clinic_pet import ClinicPetCard
-from app.schemas.condition import ConditionOut
+from app.schemas.clinic_pet import ClinicPetCard, ClinicPetUpdate, WeightCreate
+from app.schemas.condition import ConditionCreate, ConditionOut
 from app.schemas.observation import ObservationOut
 from app.schemas.pet import PetOut
 from app.schemas.vaccination import VaccinationOut
 from app.services.appointment_views import appointment_outputs
-from app.services.booking_notifications import notify_clinic
+from app.services.booking_notifications import notify_clinic, notify_pet_updated
 
 
 class PetNotFoundError(Exception):
+    pass
+
+
+class ClinicPetEditForbiddenError(Exception):
     pass
 
 
@@ -49,6 +54,46 @@ class PetService:
             raise PetNotFoundError
         return pet
 
+    def _get_editable_by_clinic(self, pet_id: int, clinic_id: int) -> Pet:
+        pet = self.pets.get_for_clinic(pet_id, clinic_id, for_update=True)
+        if pet is None:
+            raise PetNotFoundError
+        if not AppointmentRepository(self.db).has_completed(pet_id, clinic_id):
+            raise ClinicPetEditForbiddenError
+        return pet
+
+    def _notify_clinic_update(self, pet: Pet, clinic_id: int, changes: list[str]) -> None:
+        if changes:
+            clinic = ClinicRepository(self.db).get(clinic_id)
+            assert clinic is not None  # Завершённый приём ссылается на существующую клинику.
+            notify_pet_updated(self.db, pet, clinic.name, changes)
+
+    def update_for_clinic(self, pet_id: int, clinic_id: int, data: ClinicPetUpdate) -> PetOut:
+        pet = self._get_editable_by_clinic(pet_id, clinic_id)
+        changes = apply_clinic_pet_update(pet, data)
+        self._notify_clinic_update(pet, clinic_id, changes)
+        return PetOut.model_validate(pet)
+
+    def record_weight_for_clinic(
+        self, pet_id: int, clinic_id: int, data: WeightCreate
+    ) -> ObservationOut:
+        pet = self._get_editable_by_clinic(pet_id, clinic_id)
+        row = ObservationRepository(self.db).create(
+            pet_id=pet.id, date=data.date, weight=data.weight, source=DataSource.clinic
+        )
+        self._notify_clinic_update(pet, clinic_id, ["вес"])
+        return ObservationOut.model_validate(row)
+
+    def add_condition_for_clinic(
+        self, pet_id: int, clinic_id: int, data: ConditionCreate
+    ) -> ConditionOut:
+        pet = self._get_editable_by_clinic(pet_id, clinic_id)
+        row = PetConditionRepository(self.db).create(
+            pet_id=pet.id, source=DataSource.clinic, **data.model_dump()
+        )
+        self._notify_clinic_update(pet, clinic_id, ["особенности здоровья"])
+        return ConditionOut.model_validate(row)
+
     def get_clinic_card(self, pet_id: int, clinic_id: int) -> ClinicPetCard:
         pet = self._get_for_clinic(pet_id, clinic_id)
         conditions = PetConditionRepository(self.db).list_active_for_pet(pet_id)
@@ -70,3 +115,13 @@ class PetService:
         self._get_for_clinic(pet_id, clinic_id)
         rows = ObservationRepository(self.db).list_for_pet(pet_id, date_from, date_to)
         return [ObservationOut.model_validate(row) for row in rows]
+
+
+def apply_clinic_pet_update(pet: Pet, data: ClinicPetUpdate) -> list[str]:
+    submitted = data.model_dump(exclude_unset=True)
+    changes = []
+    for field, label in (("breed", "порода"), ("birth_date", "дата рождения"), ("sex", "пол")):
+        if field in submitted and getattr(pet, field) != submitted[field]:
+            setattr(pet, field, submitted[field])
+            changes.append(label)
+    return changes

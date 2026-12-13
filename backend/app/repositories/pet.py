@@ -39,7 +39,9 @@ class PetRepository(BaseRepository[Pet]):
             stmt = stmt.with_for_update()
         return self.session.scalars(stmt).one_or_none()
 
-    def get_for_clinic(self, pet_id: int, clinic_id: int) -> Pet | None:
+    def get_for_clinic(
+        self, pet_id: int, clinic_id: int, *, for_update: bool = False
+    ) -> Pet | None:
         visit = (
             select(Appointment.id)
             .where(
@@ -49,7 +51,10 @@ class PetRepository(BaseRepository[Pet]):
             )
             .exists()
         )
-        return self.session.scalars(select(Pet).where(Pet.id == pet_id, visit)).one_or_none()
+        stmt = select(Pet).where(Pet.id == pet_id, visit)
+        if for_update:
+            stmt = stmt.with_for_update()
+        return self.session.scalars(stmt).one_or_none()
 
     def lock_for_clinic_appointment(self, appointment_id: int, clinic_id: int) -> Pet | None:
         stmt = (

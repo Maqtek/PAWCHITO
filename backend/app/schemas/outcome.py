@@ -1,23 +1,17 @@
 import re
-from typing import Annotated, Any
+from typing import Annotated
 
 from pydantic import BaseModel, Field, StrictInt, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.models.enums import CareStatus, PetSex
+from app.models.enums import CareStatus
 from app.schemas.appointment import AppointmentOut
+from app.schemas.clinic_pet import ClinicPetUpdate
 from app.schemas.condition import ConditionCreate
 from app.schemas.dates import CalendarDate
-from app.schemas.fields import NotNull, _text_without_control_chars
+from app.schemas.fields import NotNull, _text_without_control_chars, omit_null_schema
 from app.schemas.observation import Weight
-from app.schemas.pet import PetFields
 from app.schemas.vaccination import VaccinationFields, VaccinationName
-
-
-def _without_null(schema: dict[str, Any]) -> None:
-    branches = schema.pop("anyOf")
-    schema.update(next(branch for branch in branches if branch.get("type") != "null"))
-    schema.pop("default", None)
 
 
 class PrescriptionCreate(BaseModel):
@@ -26,7 +20,7 @@ class PrescriptionCreate(BaseModel):
     times: Annotated[list[str], Field(min_length=1, max_length=6)]
     duration_days: Annotated[StrictInt, Field(ge=1, le=90)]
     start_date: Annotated[CalendarDate | None, NotNull] = Field(
-        default=None, json_schema_extra=_without_null
+        default=None, json_schema_extra=omit_null_schema
     )
 
     @field_validator("drug", "dosage", mode="before")
@@ -49,9 +43,10 @@ class OutcomeVaccinationCreate(VaccinationFields):
     date: CalendarDate
 
 
-class PetUpdateByClinic(PetFields):
-    weight: Annotated[Weight | None, NotNull] = Field(default=None, json_schema_extra=_without_null)
-    sex: Annotated[PetSex | None, NotNull] = Field(default=None, json_schema_extra=_without_null)
+class PetUpdateByClinic(ClinicPetUpdate):
+    weight: Annotated[Weight | None, NotNull] = Field(
+        default=None, json_schema_extra=omit_null_schema
+    )
 
 
 class OutcomeCreate(BaseModel):

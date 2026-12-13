@@ -136,8 +136,8 @@ export interface components {
     OutcomeCreate: Generated['OutcomeCreate']
     OutcomeResult: Generated['OutcomeResult']
     /** Клиника меняет только породу, дату рождения и пол (Р-57). */
-    ClinicPetUpdate: { breed?: string | null; birth_date?: string | null; sex?: components['schemas']['Sex'] }
-    WeightCreate: { date: string; weight: number }
+    ClinicPetUpdate: Generated['ClinicPetUpdate']
+    WeightCreate: Generated['WeightCreate']
     PetPhoto: { photo_url: string }
     /** Дело: курса (по рецепту) или своё. `is_overdue` — «Запланировано», а `due_at` прошло (Р-60). */
     Reminder: {

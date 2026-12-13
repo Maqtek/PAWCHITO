@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.appointment import Appointment
 from app.models.enums import AppointmentStatus, CareStatus, NotificationType
+from app.models.pet import Pet
 from app.repositories.notification import NotificationRepository
 
 _MONTHS = (
@@ -107,11 +108,15 @@ def notify_outcome(
         text=text,
         link=f"/appointments/{row.id}",
     )
+    notify_pet_updated(db, row.pet, row.clinic.name, changes)
+
+
+def notify_pet_updated(db: Session, pet: Pet, clinic_name: str, changes: list[str]) -> None:
     if changes:
-        notifications.create(
-            user_id=row.pet.owner_id,
+        NotificationRepository(db).create(
+            user_id=pet.owner_id,
             type=NotificationType.pet_updated_by_clinic,
-            text=f"Клиника «{row.clinic.name}» обновила данные питомца {row.pet.name}: "
+            text=f"Клиника «{clinic_name}» обновила данные питомца {pet.name}: "
             f"{', '.join(changes)}",
             link="/pets",
         )
