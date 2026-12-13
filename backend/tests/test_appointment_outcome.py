@@ -148,6 +148,12 @@ def test_outcome_persists_atomically_and_is_visible_in_history(
     assert observation.date == now.date() and observation.source == "clinic"
     assert db.scalars(select(PetCondition)).one().source == "clinic"
     assert pet.care_status == "treatment" and pet.care_status_clinic_id == clinic.id
+    # Статус ухода с клиникой отдаётся и владельцу, и клинике (Р-57).
+    clinic_ref = {"id": clinic.id, "name": clinic.name}
+    pets = client.get("/api/pets", headers=owner_headers)
+    assert pets.status_code == 200 and pets.json()[0]["care_status_clinic"] == clinic_ref
+    card = client.get(f"/api/clinic/pets/{pet.id}", headers=clinic_headers)
+    assert card.status_code == 200 and card.json()["pet"]["care_status_clinic"] == clinic_ref
     notices = db.scalars(select(Notification).order_by(Notification.id)).all()
     assert [(n.user_id, n.type) for n in notices] == [
         (owner.id, NotificationType.outcome_added),
