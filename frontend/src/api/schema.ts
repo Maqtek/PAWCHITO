@@ -13,10 +13,8 @@ import type { components as GeneratedComponents, paths as GeneratedPaths } from 
 type Generated = GeneratedComponents['schemas']
 
 type Json<T> = { headers: { [name: string]: unknown }; content: { 'application/json': T } }
-type NoContent = { headers: { [name: string]: unknown }; content?: never }
 type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
 type PetPath = { query?: never; header?: never; path: { pet_id: number }; cookie?: never }
-type ReminderPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type PrescriptionPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type Body<T> = { content: { 'application/json': T } }
 
@@ -112,31 +110,10 @@ export interface components {
     WeightCreate: Generated['WeightCreate']
     PetPhoto: Generated['PetPhoto']
     /** Дело: курса (по рецепту) или своё. `is_overdue` — «Запланировано», а `due_at` прошло (Р-60). */
-    Reminder: {
-      id: number
-      pet_id: number
-      source: components['schemas']['ReminderSource']
-      prescription_id: number | null
-      title: string
-      category: components['schemas']['EventCategory']
-      due_at: string
-      status: components['schemas']['ReminderStatus']
-      is_overdue: boolean
-      /** Время отметки — и выполнения, и пропуска (Р-61). */
-      done_at: string | null
-      repeat_interval_days: number | null
-      /** id первого дела серии у своего дела с повтором, иначе null. */
-      series_id: number | null
-    }
-    ReminderCreate: {
-      pet_id: number
-      title: string
-      due_at: string
-      category?: components['schemas']['EventCategory']
-      repeat_interval_days?: number | null
-    }
+    Reminder: Generated['ReminderOut']
+    ReminderCreate: Generated['ReminderCreate']
     /** next — следующее дело серии; у разового дела и дела курса — null. */
-    ReminderMarked: { reminder: components['schemas']['Reminder']; next: components['schemas']['Reminder'] | null }
+    ReminderMarked: Generated['ReminderMarked']
     PrescriptionProgress: { prescription_id: number; total: number; done: number; skipped: number; pending: number }
     /** Активный курс на главной: дозировка — чтобы курс назывался так же, как его дела (Р-64). */
     HomeCourse: { prescription_id: number; drug: string; dosage: string; total: number; done: number; skipped: number }
@@ -216,82 +193,6 @@ interface ManualPaths {
         403: Json<Schemas['Error']>
         404: Json<Schemas['Error']>
         422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/reminders': {
-    parameters: NoParams
-    get: {
-      parameters: {
-        query?: {
-          pet_id?: number
-          date_from?: string
-          date_to?: string
-          status?: Schemas['ReminderStatus']
-          prescription_id?: number
-        }
-        header?: never
-        path?: never
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Reminder'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-    post: {
-      parameters: NoParams
-      requestBody: Body<Schemas['ReminderCreate']>
-      responses: {
-        201: Json<Schemas['Reminder']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/reminders/{id}': {
-    parameters: ReminderPath
-    delete: {
-      parameters: ReminderPath
-      requestBody?: never
-      responses: {
-        204: NoContent
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/reminders/{id}/done': {
-    parameters: ReminderPath
-    post: {
-      parameters: ReminderPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['ReminderMarked']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/reminders/{id}/skip': {
-    parameters: ReminderPath
-    post: {
-      parameters: ReminderPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['ReminderMarked']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
       }
     }
   }

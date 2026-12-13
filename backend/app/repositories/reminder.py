@@ -61,13 +61,31 @@ class ReminderRepository(BaseRepository[Reminder]):
             stmt = stmt.where(Reminder.pet_id == pet_id)
         if date_from is not None:
             stmt = stmt.where(Reminder.due_at >= _start_of_day(date_from))
-        if date_to is not None:
+        if date_to is not None and date_to < date.max:
             stmt = stmt.where(Reminder.due_at < _start_of_day(date_to + timedelta(days=1)))
         if status is not None:
             stmt = stmt.where(Reminder.status == status)
         if prescription_id is not None:
             stmt = stmt.where(Reminder.prescription_id == prescription_id)
         return self.session.scalars(stmt.order_by(Reminder.due_at, Reminder.id)).all()
+
+    def lock_pet_for_owner(self, reminder_id: int, owner_id: int) -> bool:
+        stmt = (
+            select(Pet.id)
+            .join(Reminder, Reminder.pet_id == Pet.id)
+            .where(Reminder.id == reminder_id, Pet.owner_id == owner_id)
+            .with_for_update(of=Pet)
+        )
+        return self.session.scalar(stmt) is not None
+
+    def mark(self, row: Reminder, status: ReminderStatus, at: datetime) -> Reminder | None:
+        row.status = status
+        row.done_at = at
+        next_row = row.next_in_series()
+        if next_row is not None:
+            self.session.add(next_row)
+        self.session.flush()
+        return next_row
 
     def get_owned(
         self, reminder_id: int, owner_id: int, *, for_update: bool = False
@@ -79,8 +97,19 @@ class ReminderRepository(BaseRepository[Reminder]):
             .where(Reminder.id == reminder_id, Pet.owner_id == owner_id)
         )
         if for_update:
-            stmt = stmt.with_for_update(of=Reminder)
+            stmt = stmt.with_for_update(of=Reminder).execution_options(populate_existing=True)
         return self.session.scalars(stmt).one_or_none()
+
+    def delete_future_in_series(self, row: Reminder) -> None:
+        if row.series_id is not None:
+            self.session.execute(
+                delete(Reminder).where(
+                    Reminder.pet_id == row.pet_id,
+                    Reminder.series_id == row.series_id,
+                    Reminder.status == ReminderStatus.pending,
+                    Reminder.due_at > row.due_at,
+                )
+            )
 
     def delete_pending_for_pet(self, pet_id: int) -> int:
         """Архивирование питомца удаляет его запланированные дела — свои и курса (Р-02).
