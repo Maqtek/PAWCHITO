@@ -4,8 +4,9 @@ from collections.abc import Sequence
 from sqlalchemy.orm import Session
 
 from app.models.appointment import Appointment
+from app.models.prescription import Prescription
 from app.repositories.health import VaccinationRepository
-from app.schemas.appointment import AppointmentOut, AppointmentOutcomeOut
+from app.schemas.appointment import AppointmentOut, AppointmentOutcomeOut, PrescriptionOut
 from app.schemas.vaccination import VaccinationOut
 
 
@@ -31,17 +32,20 @@ def _appointment_out(row: Appointment, vaccinations: list[VaccinationOut]) -> Ap
                 "care_status": row.care_status,
                 "completed_at": row.completed_at,
                 "prescriptions": [
-                    {
-                        "id": prescription.id,
-                        "drug": prescription.drug,
-                        "dosage": prescription.dosage,
-                        "times": [time.strftime("%H:%M") for time in prescription.times],
-                        "duration_days": prescription.duration_days,
-                        "start_date": prescription.start_date,
-                    }
-                    for prescription in row.prescriptions
+                    prescription_out(prescription) for prescription in row.prescriptions
                 ],
                 "vaccinations": vaccinations,
             }
         )
     return result
+
+
+def prescription_out(row: Prescription) -> PrescriptionOut:
+    return PrescriptionOut(
+        id=row.id,
+        drug=row.drug,
+        dosage=row.dosage,
+        times=[time.strftime("%H:%M") for time in row.times],
+        duration_days=row.duration_days,
+        start_date=row.start_date,
+    )
