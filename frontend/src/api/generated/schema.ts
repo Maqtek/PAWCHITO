@@ -918,6 +918,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calendar */
+        get: operations["calendar_api_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1042,6 +1059,78 @@ export interface components {
         Body_upload_clinic_pet_photo_api_clinic_pets__pet_id__photo_put: {
             /** File */
             file: string;
+        };
+        /** CalendarAppointmentEvent */
+        CalendarAppointmentEvent: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            category: components["schemas"]["EventCategory"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "appointment";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            status: components["schemas"]["AppointmentStatus"];
+            clinic: components["schemas"]["ClinicRef"];
+            vet: components["schemas"]["AppointmentVetRef"];
+        };
+        /** CalendarOut */
+        CalendarOut: {
+            /** Today */
+            today: (components["schemas"]["CalendarReminderEvent"] | components["schemas"]["CalendarAppointmentEvent"] | components["schemas"]["CalendarVaccinationEvent"])[];
+            /** Tomorrow */
+            tomorrow: (components["schemas"]["CalendarReminderEvent"] | components["schemas"]["CalendarAppointmentEvent"] | components["schemas"]["CalendarVaccinationEvent"])[];
+            /** Later */
+            later: (components["schemas"]["CalendarReminderEvent"] | components["schemas"]["CalendarAppointmentEvent"] | components["schemas"]["CalendarVaccinationEvent"])[];
+        };
+        /** CalendarReminderEvent */
+        CalendarReminderEvent: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            category: components["schemas"]["EventCategory"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reminder";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            status: components["schemas"]["ReminderStatus"];
+            /** Is Overdue */
+            is_overdue: boolean;
+            source: components["schemas"]["ReminderSource"];
+            /** Repeat Interval Days */
+            repeat_interval_days: number | null;
+        };
+        /** CalendarVaccinationEvent */
+        CalendarVaccinationEvent: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            category: components["schemas"]["EventCategory"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "vaccination_due";
+            /**
+             * At
+             * Format: date
+             */
+            at: string;
         };
         /**
          * CancelledBy
@@ -4609,6 +4698,64 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calendar_api_calendar_get: {
+        parameters: {
+            query: {
+                pet_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

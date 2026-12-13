@@ -4283,6 +4283,83 @@
           }
         }
       }
+    },
+    "/calendar": {
+      "get": {
+        "tags": [
+          "calendar"
+        ],
+        "summary": "Calendar",
+        "operationId": "calendar_api_calendar_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pet_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pet Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4625,6 +4702,231 @@
           "file"
         ],
         "title": "Body_upload_clinic_pet_photo_api_clinic_pets__pet_id__photo_put"
+      },
+      "CalendarAppointmentEvent": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "category": {
+            "$ref": "#/components/schemas/EventCategory"
+          },
+          "type": {
+            "type": "string",
+            "const": "appointment",
+            "title": "Type"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AppointmentStatus"
+          },
+          "clinic": {
+            "$ref": "#/components/schemas/ClinicRef"
+          },
+          "vet": {
+            "$ref": "#/components/schemas/AppointmentVetRef"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "category",
+          "type",
+          "at",
+          "status",
+          "clinic",
+          "vet"
+        ],
+        "title": "CalendarAppointmentEvent"
+      },
+      "CalendarOut": {
+        "properties": {
+          "today": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CalendarReminderEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarAppointmentEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarVaccinationEvent"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "appointment": "#/components/schemas/CalendarAppointmentEvent",
+                  "reminder": "#/components/schemas/CalendarReminderEvent",
+                  "vaccination_due": "#/components/schemas/CalendarVaccinationEvent"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Today"
+          },
+          "tomorrow": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CalendarReminderEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarAppointmentEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarVaccinationEvent"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "appointment": "#/components/schemas/CalendarAppointmentEvent",
+                  "reminder": "#/components/schemas/CalendarReminderEvent",
+                  "vaccination_due": "#/components/schemas/CalendarVaccinationEvent"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Tomorrow"
+          },
+          "later": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CalendarReminderEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarAppointmentEvent"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarVaccinationEvent"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "appointment": "#/components/schemas/CalendarAppointmentEvent",
+                  "reminder": "#/components/schemas/CalendarReminderEvent",
+                  "vaccination_due": "#/components/schemas/CalendarVaccinationEvent"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Later"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "tomorrow",
+          "later"
+        ],
+        "title": "CalendarOut"
+      },
+      "CalendarReminderEvent": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "category": {
+            "$ref": "#/components/schemas/EventCategory"
+          },
+          "type": {
+            "type": "string",
+            "const": "reminder",
+            "title": "Type"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReminderStatus"
+          },
+          "is_overdue": {
+            "type": "boolean",
+            "title": "Is Overdue"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ReminderSource"
+          },
+          "repeat_interval_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeat Interval Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "category",
+          "type",
+          "at",
+          "status",
+          "is_overdue",
+          "source",
+          "repeat_interval_days"
+        ],
+        "title": "CalendarReminderEvent"
+      },
+      "CalendarVaccinationEvent": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "category": {
+            "$ref": "#/components/schemas/EventCategory"
+          },
+          "type": {
+            "type": "string",
+            "const": "vaccination_due",
+            "title": "Type"
+          },
+          "at": {
+            "type": "string",
+            "format": "date",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "category",
+          "type",
+          "at"
+        ],
+        "title": "CalendarVaccinationEvent"
       },
       "CancelledBy": {
         "type": "string",
