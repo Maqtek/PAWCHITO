@@ -25,7 +25,7 @@ function renderShell() {
 }
 
 describe('AppShell', () => {
-  it('владелец: пять разделов, переключатель питомцев, уведомления', async () => {
+  it('владелец: пять разделов и «Клиники», переключатель питомцев, уведомления', async () => {
     renderShell()
     const nav = await screen.findByRole('navigation', { name: 'Разделы' })
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
@@ -34,6 +34,7 @@ describe('AppShell', () => {
       'Курс лечения',
       'История',
       'Записи к врачу',
+      'Клиники',
     ])
     expect(within(nav).getByRole('link', { name: 'Главная' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('button', { name: 'Питомец: Майло. Сменить питомца' })).toBeInTheDocument()

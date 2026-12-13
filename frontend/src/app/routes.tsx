@@ -16,6 +16,7 @@ import { NotFoundPage } from '../pages/common/NotFoundPage'
 import { ProfilePage } from '../pages/common/ProfilePage'
 import { AppointmentPage } from '../pages/owner/AppointmentPage'
 import { AppointmentsPage } from '../pages/owner/AppointmentsPage'
+import { ClinicsPage } from '../pages/owner/ClinicsPage'
 import { CoursePage } from '../pages/owner/CoursePage'
 import { HistoryPage } from '../pages/owner/HistoryPage'
 import { HomePage } from '../pages/owner/HomePage'
@@ -63,6 +64,7 @@ export function AppRoutes() {
           <Route path="appointments" element={<AppointmentsPage />} />
           <Route path="appointments/new" element={<NewAppointmentPage />} />
           <Route path="appointments/:appointmentId" element={<AppointmentPage />} />
+          <Route path="clinics" element={<ClinicsPage />} />
           <Route path="pets" element={<PetsPage />} />
         </Route>
         <Route
