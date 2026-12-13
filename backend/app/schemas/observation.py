@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Annotated, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -22,21 +23,21 @@ EMPTY_MESSAGE = "Заполните хотя бы одно поле, кроме 
 OBSERVATION_FIELDS = ("weight", "appetite", "energy", "symptoms", "note")
 
 
+def _check_weight_precision(value: float) -> float:
+    if Decimal(str(value)) != round(Decimal(str(value)), 2):
+        raise PydanticCustomError("weight_precision", "Вес: не больше двух знаков после запятой")
+    return value
+
+
+Weight = Annotated[StrictFloat, Field(ge=0.1, le=200), AfterValidator(_check_weight_precision)]
+
+
 class ObservationFields(BaseModel):
-    weight: Annotated[StrictFloat, Field(ge=0.1, le=200)] | None = None
+    weight: Weight | None = None
     appetite: Level | None = None
     energy: Level | None = None
     symptoms: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
-
-    @field_validator("weight")
-    @classmethod
-    def check_precision(cls, value: float | None) -> float | None:
-        if value is not None and Decimal(str(value)) != round(Decimal(str(value)), 2):
-            raise PydanticCustomError(
-                "weight_precision", "Вес: не больше двух знаков после запятой"
-            )
-        return value
 
     @field_validator("symptoms", "note", mode="before")
     @classmethod

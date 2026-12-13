@@ -9,6 +9,7 @@ from collections.abc import Sequence
 
 from sqlalchemy import select
 
+from app.models.appointment import Appointment
 from app.models.health import Observation, PetCondition, Vaccination
 from app.repositories.base import BaseRepository
 
@@ -71,6 +72,15 @@ class VaccinationRepository(BaseRepository[Vaccination]):
         stmt = (
             select(Vaccination)
             .where(Vaccination.pet_id == pet_id)
+            .order_by(Vaccination.date.desc(), Vaccination.id.desc())
+        )
+        return self.session.scalars(stmt).all()
+
+    def list_for_appointments(self, appointment_ids: list[int]) -> Sequence[Vaccination]:
+        stmt = (
+            select(Vaccination)
+            .join(Appointment, Vaccination.appointment_id == Appointment.id)
+            .where(Appointment.id.in_(appointment_ids), Vaccination.pet_id == Appointment.pet_id)
             .order_by(Vaccination.date.desc(), Vaccination.id.desc())
         )
         return self.session.scalars(stmt).all()

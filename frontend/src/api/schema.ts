@@ -17,7 +17,6 @@ type NoContent = { headers: { [name: string]: unknown }; content?: never }
 type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
 type ClinicPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type PetPath = { query?: never; header?: never; path: { pet_id: number }; cookie?: never }
-type AppointmentPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type ReminderPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type PrescriptionPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type Body<T> = { content: { 'application/json': T } }
@@ -131,25 +130,11 @@ export interface components {
     /** Карточка питомца для клиники (Р-54). */
     ClinicPetCard: Generated['ClinicPetCard']
     /** start_date можно не передавать — день приёма (Р-56). */
-    PrescriptionCreate: { drug: string; dosage: string; times: string[]; duration_days: number; start_date?: string }
-    /** Данные питомца в итоге: вес — наблюдение клиники на день приёма (Р-56). */
-    PetUpdateByClinic: {
-      weight?: number
-      breed?: string | null
-      birth_date?: string | null
-      sex?: components['schemas']['Sex']
-    }
+    PrescriptionCreate: Generated['PrescriptionCreate']
+    PetUpdateByClinic: Generated['PetUpdateByClinic']
     /** Итог приёма — одной транзакцией (БП §6.1). */
-    OutcomeCreate: {
-      conclusion: string
-      recommendations?: string | null
-      care_status: components['schemas']['CareStatus']
-      prescriptions?: components['schemas']['PrescriptionCreate'][]
-      vaccinations?: components['schemas']['VaccinationCreate'][]
-      pet_update?: components['schemas']['PetUpdateByClinic']
-      conditions?: components['schemas']['ConditionCreate'][]
-    }
-    OutcomeResult: { appointment: components['schemas']['Appointment']; created_reminders: number }
+    OutcomeCreate: Generated['OutcomeCreate']
+    OutcomeResult: Generated['OutcomeResult']
     /** Клиника меняет только породу, дату рождения и пол (Р-57). */
     ClinicPetUpdate: { breed?: string | null; birth_date?: string | null; sex?: components['schemas']['Sex'] }
     WeightCreate: { date: string; weight: number }
@@ -396,21 +381,6 @@ interface ManualPaths {
         401: Json<Schemas['Error']>
         403: Json<Schemas['Error']>
         404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/clinic/appointments/{id}/outcome': {
-    parameters: AppointmentPath
-    post: {
-      parameters: AppointmentPath
-      requestBody: Body<Schemas['OutcomeCreate']>
-      responses: {
-        200: Json<Schemas['OutcomeResult']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
         422: Json<Schemas['HTTPValidationError']>
       }
     }

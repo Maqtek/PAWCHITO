@@ -50,3 +50,12 @@ class PetRepository(BaseRepository[Pet]):
             .exists()
         )
         return self.session.scalars(select(Pet).where(Pet.id == pet_id, visit)).one_or_none()
+
+    def lock_for_clinic_appointment(self, appointment_id: int, clinic_id: int) -> Pet | None:
+        stmt = (
+            select(Pet)
+            .join(Appointment, Appointment.pet_id == Pet.id)
+            .where(Appointment.id == appointment_id, Appointment.clinic_id == clinic_id)
+            .with_for_update(of=Pet)
+        )
+        return self.session.scalars(stmt).one_or_none()

@@ -21,6 +21,7 @@ from app.schemas.dates import CalendarDate
 from app.services.appointments import AppointmentService
 from app.services.auth import AuthService
 from app.services.clinics import ClinicService
+from app.services.outcome import OutcomeService
 from app.services.pets import PetService
 from app.services.rate_limit import AttemptLimiter
 from app.services.users import UserService
@@ -186,3 +187,10 @@ def get_observation_period(
 
 
 ObservationPeriod = Annotated[tuple[date | None, date | None], Depends(get_observation_period)]
+
+
+def get_outcome_service(db: DbSession) -> OutcomeService:
+    return OutcomeService(db)
+
+
+OutcomeServiceDep = Annotated[OutcomeService, Depends(get_outcome_service)]

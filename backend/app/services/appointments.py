@@ -11,8 +11,9 @@ from app.models.enums import AppointmentStatus, CancelledBy, NotificationType
 from app.repositories.appointment import AppointmentRepository
 from app.repositories.pet import PetRepository
 from app.repositories.vet import VetRepository
-from app.schemas.appointment import AppointmentCreate, ClinicAppointmentFilters
+from app.schemas.appointment import AppointmentCreate, AppointmentOut, ClinicAppointmentFilters
 from app.schemas.slot import SlotOut
+from app.services.appointment_views import appointment_outputs
 from app.services.booking_notifications import notify_clinic, notify_owner
 from app.services.slots import BOOKING_WINDOW, free_slots
 
@@ -38,6 +39,9 @@ class AppointmentService:
         self.pets = PetRepository(db)
         self.vets = VetRepository(db)
         self.tz = ZoneInfo(settings.timezone)
+
+    def outputs(self, rows: Sequence[Appointment]) -> list[AppointmentOut]:
+        return appointment_outputs(self.db, rows)
 
     def available_slots(
         self, clinic_id: int, vet_id: int, day: date, now: datetime

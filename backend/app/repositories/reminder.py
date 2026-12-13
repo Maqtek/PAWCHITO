@@ -5,10 +5,10 @@ from datetime import date, datetime, time, timedelta
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import CursorResult, delete, func, select
+from sqlalchemy import CursorResult, delete, func, insert, select
 
 from app.core.config import settings
-from app.models.enums import ReminderStatus
+from app.models.enums import EventCategory, ReminderSource, ReminderStatus
 from app.models.pet import Pet
 from app.models.reminder import Reminder
 from app.repositories.base import BaseRepository
@@ -21,6 +21,25 @@ def _start_of_day(day: date) -> datetime:
 
 class ReminderRepository(BaseRepository[Reminder]):
     model = Reminder
+
+    def create_course_doses(
+        self, pet_id: int, prescription_id: int, title: str, due_times: list[datetime]
+    ) -> None:
+        if due_times:
+            self.session.execute(
+                insert(Reminder),
+                [
+                    {
+                        "pet_id": pet_id,
+                        "source": ReminderSource.prescription,
+                        "prescription_id": prescription_id,
+                        "title": title,
+                        "category": EventCategory.treatment,
+                        "due_at": due_at,
+                    }
+                    for due_at in due_times
+                ],
+            )
 
     def list_for_owner(
         self,

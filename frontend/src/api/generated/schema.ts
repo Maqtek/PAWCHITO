@@ -643,6 +643,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clinic/appointments/{id}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Clinic Appointment */
+        post: operations["complete_clinic_appointment_api_clinic_appointments__id__outcome_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clinic/pets/{pet_id}": {
         parameters: {
             query?: never;
@@ -871,6 +888,12 @@ export interface components {
          * @enum {string}
          */
         CancelledBy: "owner" | "clinic" | "system";
+        /**
+         * CareStatus
+         * @description Статус ухода — клиника выбирает в каждом итоге приёма (БП §6.3).
+         * @enum {string}
+         */
+        CareStatus: "routine" | "attention" | "treatment" | "recovery" | "prevention";
         /** ChangePasswordIn */
         ChangePasswordIn: {
             /** Current Password */
@@ -1124,6 +1147,39 @@ export interface components {
              */
             date?: string;
         };
+        /** OutcomeCreate */
+        OutcomeCreate: {
+            /** Conclusion */
+            conclusion: string;
+            /** Recommendations */
+            recommendations?: string | null;
+            care_status: components["schemas"]["CareStatus"];
+            /** Prescriptions */
+            prescriptions?: components["schemas"]["PrescriptionCreate"][];
+            /** Vaccinations */
+            vaccinations?: components["schemas"]["OutcomeVaccinationCreate"][];
+            /** Conditions */
+            conditions?: components["schemas"]["ConditionCreate"][];
+            pet_update?: components["schemas"]["PetUpdateByClinic"];
+        };
+        /** OutcomeResult */
+        OutcomeResult: {
+            appointment: components["schemas"]["AppointmentOut"];
+            /** Created Reminders */
+            created_reminders: number;
+        };
+        /** OutcomeVaccinationCreate */
+        OutcomeVaccinationCreate: {
+            /** Next Date */
+            next_date?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
         /** PetArchived */
         PetArchived: {
             pet: components["schemas"]["PetOut"];
@@ -1189,6 +1245,32 @@ export interface components {
             species?: components["schemas"]["PetSpecies"];
             /** Sex */
             sex?: components["schemas"]["PetSex"];
+        };
+        /** PetUpdateByClinic */
+        PetUpdateByClinic: {
+            /** Breed */
+            breed?: string | null;
+            /** Birth Date */
+            birth_date?: string | null;
+            /** Weight */
+            weight?: number;
+            sex?: components["schemas"]["PetSex"];
+        };
+        /** PrescriptionCreate */
+        PrescriptionCreate: {
+            /** Drug */
+            drug: string;
+            /** Dosage */
+            dosage: string;
+            /** Times */
+            times: string[];
+            /** Duration Days */
+            duration_days: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date?: string;
         };
         /** PrescriptionOut */
         PrescriptionOut: {
@@ -3111,6 +3193,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_clinic_appointment_api_clinic_appointments__id__outcome_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutcomeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutcomeResult"];
                 };
             };
             /** @description Unauthorized */

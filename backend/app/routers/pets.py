@@ -276,4 +276,4 @@ def list_pet_appointments(
         rows = service.list_for_pet(pet_id, owner.id, status)
     except AppointmentNotFoundError:
         raise HTTPException(404, "Питомец не найден") from None
-    return [AppointmentOut.model_validate(row, from_attributes=True) for row in rows]
+    return service.outputs(rows)

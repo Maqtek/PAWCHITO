@@ -45,7 +45,7 @@ def create_appointment(
 def get_appointment(id: int, owner: OwnerUser, service: AppointmentServiceDep) -> AppointmentOut:
     try:
         row = service.get_owned(id, owner.id)
-        return AppointmentOut.model_validate(row, from_attributes=True)
+        return service.outputs([row])[0]
     except AppointmentNotFoundError:
         raise _not_found() from None
 
