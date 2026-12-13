@@ -44,8 +44,10 @@ export default function ClinicMapView({ clinics, selectedId = null, onSelect, re
   const markers = useRef(new Map<number, L.Marker>())
 
   return (
-    <section aria-label={label} className={cn('overflow-hidden rounded-card border border-line', className)}>
-      <MapContainer center={MOSCOW} zoom={CITY_ZOOM} className="size-full">
+    // isolate: слои Leaflet (z-index 400–1000) остаются внутри карты и не перекрывают шапку и нижнее меню.
+    <section aria-label={label} className={cn('isolate overflow-hidden rounded-card border border-line', className)}>
+      {/* Без масштаба колесом: карта стоит на странице со списком, и колесо должно прокручивать страницу. */}
+      <MapContainer center={MOSCOW} zoom={CITY_ZOOM} scrollWheelZoom={false} className="size-full">
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} referrerPolicy={TILE_REFERRER_POLICY} />
         <FitToClinics points={points} />
         {located.map((clinic) => (

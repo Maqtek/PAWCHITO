@@ -20,7 +20,8 @@ function PickOnClick({ onPick }: { onPick: (location: ClinicLocation) => void })
 export default function LocationPickerView({ value, onChange, label }: LocationPickerProps) {
   return (
     <div className="flex flex-col gap-2">
-      <section aria-label={label} className="h-64 overflow-hidden rounded-card border border-line">
+      {/* isolate: слои Leaflet (z-index 400–1000) не перекрывают окно формы и меню. */}
+      <section aria-label={label} className="isolate h-64 overflow-hidden rounded-card border border-line">
         <MapContainer center={value ?? MOSCOW} zoom={value ? CLINIC_ZOOM : CITY_ZOOM} className="size-full">
           <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} referrerPolicy={TILE_REFERRER_POLICY} />
           <PickOnClick onPick={onChange} />
