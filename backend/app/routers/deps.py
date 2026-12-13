@@ -1,11 +1,12 @@
 """Зависимости FastAPI для роутеров."""
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
 from fastapi import Cookie, Depends, HTTPException, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -16,6 +17,7 @@ from app.core.security import InvalidTokenError, decode_access_token
 from app.db.session import get_db
 from app.models import User, UserRole
 from app.repositories.user import UserRepository
+from app.schemas.dates import CalendarDate
 from app.services.appointments import AppointmentService
 from app.services.auth import AuthService
 from app.services.clinics import ClinicService
@@ -164,3 +166,22 @@ def get_pet_service(db: DbSession) -> PetService:
 
 
 PetServiceDep = Annotated[PetService, Depends(get_pet_service)]
+
+
+def get_observation_period(
+    date_from: CalendarDate | None = None, date_to: CalendarDate | None = None
+) -> tuple[date | None, date | None]:
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise RequestValidationError(
+            [
+                {
+                    "type": "date_range",
+                    "loc": ("query", "date_to"),
+                    "msg": "Конец периода не может быть раньше начала",
+                }
+            ]
+        )
+    return date_from, date_to
+
+
+ObservationPeriod = Annotated[tuple[date | None, date | None], Depends(get_observation_period)]

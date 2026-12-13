@@ -14,10 +14,16 @@ from app.repositories.health import (
     VaccinationRepository,
 )
 from app.repositories.pet import PetRepository
-from app.routers.deps import AppointmentServiceDep, BookingNow, DbSession, OwnerUser, PetServiceDep
+from app.routers.deps import (
+    AppointmentServiceDep,
+    BookingNow,
+    DbSession,
+    ObservationPeriod,
+    OwnerUser,
+    PetServiceDep,
+)
 from app.schemas.appointment import AppointmentOut
 from app.schemas.condition import ConditionCreate, ConditionOut, ConditionUpdate
-from app.schemas.dates import CalendarDate
 from app.schemas.errors import error_responses
 from app.schemas.observation import (
     EMPTY_MESSAGE,
@@ -148,21 +154,10 @@ def list_observations(
     pet_id: int,
     owner: OwnerUser,
     db: DbSession,
-    date_from: CalendarDate | None = None,
-    date_to: CalendarDate | None = None,
+    period: ObservationPeriod,
 ) -> list[ObservationOut]:
-    if date_from is not None and date_to is not None and date_from > date_to:
-        raise RequestValidationError(
-            [
-                {
-                    "type": "date_range",
-                    "loc": ("query", "date_to"),
-                    "msg": "Конец периода не может быть раньше начала",
-                }
-            ]
-        )
     _owned(PetRepository(db), pet_id, owner.id)
-    rows = ObservationRepository(db).list_for_pet(pet_id, date_from, date_to)
+    rows = ObservationRepository(db).list_for_pet(pet_id, *period)
     return [ObservationOut.model_validate(row) for row in rows]
 
 
