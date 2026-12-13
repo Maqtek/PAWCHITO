@@ -27,11 +27,16 @@ export const unprocessable = (detail: FieldError[]) => HttpResponse.json({ detai
 /** type — value_error, как у проверок Pydantic; другой — только у ошибок разбора параметра (missing, int_parsing). */
 export const fieldError = (loc: FieldError['loc'], msg: string, type = 'value_error'): FieldError => ({ loc, msg, type })
 
-/** Ответ 422 со всеми ошибками полей сразу или null, если ошибок нет. */
-export function fieldErrors(where: 'body' | 'query', checks: Record<string, string | null>): Response | null {
-  const detail = Object.entries(checks)
+/** Ошибки полей списком — чтобы сложить их с ошибками вложенных полей (location.lat). */
+export function fieldErrorList(where: 'body' | 'query', checks: Record<string, string | null>): FieldError[] {
+  return Object.entries(checks)
     .filter((entry): entry is [string, string] => entry[1] !== null)
     .map(([field, msg]) => fieldError([where, field], msg))
+}
+
+/** Ответ 422 со всеми ошибками полей сразу или null, если ошибок нет. */
+export function fieldErrors(where: 'body' | 'query', checks: Record<string, string | null>): Response | null {
+  const detail = fieldErrorList(where, checks)
   return detail.length > 0 ? unprocessable(detail) : null
 }
 

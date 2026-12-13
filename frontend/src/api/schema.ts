@@ -80,10 +80,12 @@ export interface components {
      */
     Clinic: Generated['ClinicOut'] & { location?: components['schemas']['Location'] | null }
     ClinicAccount: Generated['ClinicAccountOut']
-    /** Клиника в админке; future_appointments_count — столько записей отменит скрытие. */
-    AdminClinic: Generated['AdminClinicOut']
-    ClinicCreate: Generated['ClinicIn']
-    ClinicUpdate: Generated['ClinicUpdate']
+    /** Клиника в админке; future_appointments_count — столько записей отменит скрытие. location — как у Clinic (до #195). */
+    AdminClinic: Generated['AdminClinicOut'] & { location?: components['schemas']['Location'] | null }
+    /** location необязательно: без него клиника создаётся без точки (Р-67). */
+    ClinicCreate: Generated['ClinicIn'] & { location?: components['schemas']['Location'] | null }
+    /** location: null убирает точку — исключение из «явный null — 422» (Р-67). */
+    ClinicUpdate: Generated['ClinicUpdate'] & { location?: components['schemas']['Location'] | null }
     ClinicAccountCreate: Generated['ClinicAccountIn']
     ClinicAccountCreated: Generated['ClinicAccountCreatedOut']
     TemporaryPassword: Generated['ClinicPasswordResetOut']
@@ -141,6 +143,17 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
+  // До #195 в openapi.json у тел клиники нет location: тела — ручные, всё остальное — сгенерированное.
+  '/admin/clinics': Omit<GeneratedPaths['/admin/clinics'], 'post'> & {
+    post: Omit<GeneratedPaths['/admin/clinics']['post'], 'requestBody'> & {
+      requestBody: { content: { 'application/json': Schemas['ClinicCreate'] } }
+    }
+  }
+  '/admin/clinics/{clinic_id}': Omit<GeneratedPaths['/admin/clinics/{clinic_id}'], 'patch'> & {
+    patch: Omit<GeneratedPaths['/admin/clinics/{clinic_id}']['patch'], 'requestBody'> & {
+      requestBody: { content: { 'application/json': Schemas['ClinicUpdate'] } }
+    }
+  }
   /** Карточка клиники для владельца (Р-68), пока бэкенд её не отдаёт (#196). */
   '/clinics/{clinic_id}': {
     parameters: ClinicIdPath

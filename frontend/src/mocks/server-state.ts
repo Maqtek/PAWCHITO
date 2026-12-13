@@ -576,6 +576,7 @@ export function toAdminClinic(state: MockServerState, clinic: MockClinic): Admin
   const account = state.accounts.find((item) => item.clinic_id === clinic.id)
   return {
     ...fields,
+    location: clinic.location ?? null,
     account: account ? { id: account.id, email: account.email, is_active: account.is_active } : null,
     future_appointments_count: futureAppointments,
   }

@@ -6,11 +6,12 @@ import {
   clinicAddressError,
   clinicNameError,
   closesError,
+  locationErrors,
   phoneError,
   timeError,
   workDaysError,
 } from '../clinic-validation'
-import { conflict, notFound, readBody, validateBody } from '../http-utils'
+import { conflict, fieldErrorList, notFound, readBody, unprocessable, validateBody } from '../http-utils'
 import { notifyAppointment } from '../notify'
 import {
   cancelFutureAppointments,
@@ -56,16 +57,19 @@ export const adminHandlers = [
       if (account instanceof Response) return account
       const opens = timeError(raw.opens_at, 'Открытие')
       const closes = timeError(raw.closes_at, 'Закрытие')
-      const invalid = validateBody({
-        name: clinicNameError(raw.name),
-        address: clinicAddressError(raw.address),
-        phone: phoneError(raw.phone),
-        opens_at: opens,
-        // Порядок часов — только у двух верных времён: «9:00» и «10:00» как строки сравниваются неверно.
-        closes_at: opens || closes ? closes : closesError(raw.opens_at, raw.closes_at),
-        work_days: workDaysError(raw.work_days),
-      })
-      if (invalid) return invalid
+      const errors = [
+        ...fieldErrorList('body', {
+          name: clinicNameError(raw.name),
+          address: clinicAddressError(raw.address),
+          phone: phoneError(raw.phone),
+          opens_at: opens,
+          // Порядок часов — только у двух верных времён: «9:00» и «10:00» как строки сравниваются неверно.
+          closes_at: opens || closes ? closes : closesError(raw.opens_at, raw.closes_at),
+          work_days: workDaysError(raw.work_days),
+        }),
+        ...locationErrors(raw.location),
+      ]
+      if (errors.length > 0) return unprocessable(errors)
       const body = raw as ClinicCreate
       const clinic = newClinic({
         id: state.nextClinicId,
@@ -75,6 +79,7 @@ export const adminHandlers = [
         opens_at: body.opens_at,
         closes_at: body.closes_at,
         work_days: sortedDays(body.work_days),
+        location: body.location ?? null,
       })
       state.nextClinicId += 1
       state.clinics.push(clinic)
@@ -97,15 +102,19 @@ export const adminHandlers = [
       if (account instanceof Response) return account
       // Проверяются только присланные поля.
       const sent = (field: string) => field in raw
-      const invalid = validateBody({
-        name: sent('name') ? clinicNameError(raw.name) : null,
-        address: sent('address') ? clinicAddressError(raw.address) : null,
-        phone: sent('phone') ? phoneError(raw.phone) : null,
-        opens_at: sent('opens_at') ? timeError(raw.opens_at, 'Открытие') : null,
-        closes_at: sent('closes_at') ? timeError(raw.closes_at, 'Закрытие') : null,
-        work_days: sent('work_days') ? workDaysError(raw.work_days) : null,
-      })
-      if (invalid) return invalid
+      const errors = [
+        ...fieldErrorList('body', {
+          name: sent('name') ? clinicNameError(raw.name) : null,
+          address: sent('address') ? clinicAddressError(raw.address) : null,
+          phone: sent('phone') ? phoneError(raw.phone) : null,
+          opens_at: sent('opens_at') ? timeError(raw.opens_at, 'Открытие') : null,
+          closes_at: sent('closes_at') ? timeError(raw.closes_at, 'Закрытие') : null,
+          work_days: sent('work_days') ? workDaysError(raw.work_days) : null,
+        }),
+        // null у точки — не ошибка, а «убрать точку» (Р-67).
+        ...locationErrors(raw.location),
+      ]
+      if (errors.length > 0) return unprocessable(errors)
       const clinic = findClinic(state, params.id)
       if (!clinic) return clinicNotFound()
       const body = raw as ClinicUpdate
@@ -121,6 +130,7 @@ export const adminHandlers = [
       if (body.opens_at != null) clinic.opens_at = body.opens_at
       if (body.closes_at != null) clinic.closes_at = body.closes_at
       if (body.work_days != null) clinic.work_days = sortedDays(body.work_days)
+      if (body.location !== undefined) clinic.location = body.location
       return HttpResponse.json(toAdminClinic(state, clinic))
     })
   }),

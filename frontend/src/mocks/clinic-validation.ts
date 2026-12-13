@@ -1,4 +1,5 @@
 import { clinicLimits } from '../api/limits'
+import { fieldError, isObject, type FieldError } from './http-utils'
 import { textError } from './text-validation'
 
 const TIME = /^([01]\d|2[0-3]):(00|30)$/
@@ -28,4 +29,23 @@ export function workDaysError(value: unknown): string | null {
   if (!Array.isArray(value) || value.length === 0) return 'Нужен хотя бы один рабочий день'
   if (!value.every((day) => Number.isInteger(day) && day >= 1 && day <= 7)) return 'Рабочие дни — числа от 1 до 7'
   return new Set(value).size === value.length ? null : 'Рабочие дни не должны повторяться'
+}
+
+/** Координата — конечное число в пределах ±limit; строки и true/false — не числа, как у Pydantic. */
+function coordinateError(value: unknown, label: string, limit: number): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return `${label}: ожидается число`
+  return Math.abs(value) <= limit ? null : `${label}: от −${limit} до ${limit}`
+}
+
+/** Точка клиники (Р-67): нет поля или null — точки нет; иначе lat и lng — числа в диапазоне. */
+export function locationErrors(value: unknown): FieldError[] {
+  if (value === undefined || value === null) return []
+  if (!isObject(value)) return [fieldError(['body', 'location'], 'Точка: объект {lat, lng} или null')]
+  const checks: [string, string | null][] = [
+    ['lat', coordinateError(value.lat, 'Широта', 90)],
+    ['lng', coordinateError(value.lng, 'Долгота', 180)],
+  ]
+  return checks
+    .filter((entry): entry is [string, string] => entry[1] !== null)
+    .map(([field, msg]) => fieldError(['body', 'location', field], msg))
 }
