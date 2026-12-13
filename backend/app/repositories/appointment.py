@@ -3,11 +3,12 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.models.appointment import ACTIVE_STATUSES, Appointment
 from app.models.enums import AppointmentStatus, CancelledBy
 from app.models.pet import Pet
+from app.models.vet import Vet
 from app.repositories.base import BaseRepository
 
 
@@ -26,6 +27,47 @@ class AppointmentRepository(BaseRepository[Appointment]):
         if for_update:
             stmt = stmt.with_for_update(of=Appointment)
         return self.session.scalars(stmt).one_or_none()
+
+    def get_for_clinic_update(self, appointment_id: int, clinic_id: int) -> Appointment | None:
+        stmt = (
+            select(Appointment)
+            .where(Appointment.id == appointment_id, Appointment.clinic_id == clinic_id)
+            .with_for_update()
+        )
+        return self.session.scalars(stmt).one_or_none()
+
+    def list_for_clinic(
+        self,
+        clinic_id: int,
+        now: datetime,
+        *,
+        status: AppointmentStatus | None,
+        starts_at: datetime | None,
+        ends_before: datetime | None,
+        vet_id: int | None,
+        awaiting_outcome: bool,
+        requires_decision: bool,
+    ) -> Sequence[Appointment]:
+        stmt = select(Appointment).where(Appointment.clinic_id == clinic_id)
+        if status is not None:
+            stmt = stmt.where(Appointment.status == status)
+        if starts_at is not None:
+            stmt = stmt.where(Appointment.slot_start >= starts_at)
+        if ends_before is not None:
+            stmt = stmt.where(Appointment.slot_start < ends_before)
+        if vet_id is not None:
+            stmt = stmt.where(Appointment.vet_id == vet_id)
+        if awaiting_outcome:
+            stmt = stmt.where(
+                Appointment.status == AppointmentStatus.confirmed, Appointment.slot_start <= now
+            )
+        if requires_decision:
+            stmt = stmt.join(Appointment.vet).where(
+                Appointment.status.in_(ACTIVE_STATUSES),
+                Appointment.slot_start > now,
+                or_(Vet.on_vacation.is_(True), Vet.archived_at.is_not(None)),
+            )
+        return self.session.scalars(stmt.order_by(Appointment.slot_start, Appointment.id)).all()
 
     def list_for_pet(
         self, pet_id: int, status: AppointmentStatus | None = None

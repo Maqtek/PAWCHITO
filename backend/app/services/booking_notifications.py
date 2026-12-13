@@ -1,10 +1,11 @@
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.appointment import Appointment
-from app.models.enums import NotificationType
+from app.models.enums import AppointmentStatus, NotificationType
 from app.repositories.notification import NotificationRepository
 
 _MONTHS = (
@@ -23,12 +24,22 @@ _MONTHS = (
 )
 
 
+def _format_slot(local: datetime) -> str:
+    return f"{local.day} {_MONTHS[local.month - 1]} в {local:%H:%M}"
+
+
+def _short_vet_name(full_name: str) -> str:
+    surname, *names = full_name.split()
+    initials = "".join(f"{part[0]}." for name in names for part in name.split(".") if part)
+    return f"{surname} {initials}".rstrip()
+
+
 def notify_clinic(db: Session, row: Appointment, event: NotificationType) -> None:
     recipient = row.clinic.user_id
     if recipient is None:
         return
     local = row.slot_start.astimezone(ZoneInfo(settings.timezone))
-    when = f"{local.day} {_MONTHS[local.month - 1]} в {local:%H:%M}"
+    when = _format_slot(local)
     if event == NotificationType.appointment_cancelled_pet_archived:
         text = f"Запись отменена — питомец в архиве: {row.pet.name}, {when}"
     else:
@@ -36,14 +47,27 @@ def notify_clinic(db: Session, row: Appointment, event: NotificationType) -> Non
             NotificationType.appointment_requested: "Новая заявка",
             NotificationType.appointment_cancelled_by_owner: "Владелец отменил запись",
         }[event]
-        surname, *names = row.vet.full_name.split()
-        initials = "".join(f"{part[0]}." for name in names for part in name.split(".") if part)
-        short_name = f"{surname} {initials}".rstrip()
-        text = f"{prefix}: {row.pet.name}, {when}, врач {short_name}"
+        text = f"{prefix}: {row.pet.name}, {when}, врач {_short_vet_name(row.vet.full_name)}"
     day = local.date().isoformat()
     NotificationRepository(db).create(
         user_id=recipient,
         type=event,
         text=text,
         link=f"/clinic/appointments?date_from={day}&date_to={day}",
+    )
+
+
+def notify_owner(db: Session, row: Appointment) -> None:
+    when = _format_slot(row.slot_start.astimezone(ZoneInfo(settings.timezone)))
+    if row.status == AppointmentStatus.confirmed:
+        event = NotificationType.appointment_confirmed
+        text = (
+            f"Запись подтверждена: {row.clinic.name}, {when}, "
+            f"врач {_short_vet_name(row.vet.full_name)}"
+        )
+    else:
+        event = NotificationType.appointment_cancelled_by_clinic
+        text = f"Запись отменена клиникой: {when}. {row.clinic_comment}"
+    NotificationRepository(db).create(
+        user_id=row.pet.owner_id, type=event, text=text, link=f"/appointments/{row.id}"
     )

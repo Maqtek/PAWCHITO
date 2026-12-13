@@ -12,11 +12,18 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from app.models.enums import AppointmentReason, AppointmentStatus, CancelledBy
+from app.schemas.dates import CalendarDate
 from app.schemas.fields import _text_without_control_chars
 from app.schemas.pet import ClinicRef
 from app.schemas.vaccination import VaccinationOut
 
 Comment = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+
+
+def _validate_comment(value: object) -> object:
+    if isinstance(value, str):
+        _text_without_control_chars(value.replace("\n", ""))
+    return value
 
 
 class AppointmentCreate(BaseModel):
@@ -36,14 +43,37 @@ class AppointmentCreate(BaseModel):
     @field_validator("reason_comment", mode="before")
     @classmethod
     def validate_comment(cls, value: object) -> object:
-        if isinstance(value, str):
-            _text_without_control_chars(value.replace("\n", ""))
-        return value
+        return _validate_comment(value)
 
     @field_validator("reason_comment")
     @classmethod
     def empty_comment_to_none(cls, value: str | None) -> str | None:
         return value or None
+
+
+class ClinicAppointmentFilters(BaseModel):
+    status: AppointmentStatus | None = None
+    date_from: CalendarDate | None = None
+    date_to: CalendarDate | None = None
+    vet_id: int | None = None
+    awaiting_outcome: bool = False
+    requires_decision: bool = False
+
+    @field_validator("awaiting_outcome", "requires_decision", mode="before")
+    @classmethod
+    def validate_flag(cls, value: object) -> object:
+        if isinstance(value, bool) or value in ("true", "false"):
+            return value
+        raise PydanticCustomError("booking_flag", "Укажите true или false")
+
+
+class ClinicAppointmentCancel(BaseModel):
+    comment: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+    @field_validator("comment", mode="before")
+    @classmethod
+    def validate_comment(cls, value: object) -> object:
+        return _validate_comment(value)
 
 
 class AppointmentPetRef(BaseModel):
