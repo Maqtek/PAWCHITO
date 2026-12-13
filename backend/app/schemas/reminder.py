@@ -86,3 +86,8 @@ class ReminderOut(BaseModel):
     done_at: datetime | None
     repeat_interval_days: int | None
     series_id: int | None
+
+
+class ReminderMarked(BaseModel):
+    reminder: ReminderOut
+    next: ReminderOut | None
