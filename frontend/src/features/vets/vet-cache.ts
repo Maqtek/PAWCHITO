@@ -2,8 +2,10 @@ import type { QueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../../api/queries'
 import type { Vet } from '../../api/schema'
 
-function refetchVets(queryClient: QueryClient): void {
+function refreshVetQueries(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: queryKeys.clinicVets })
+  // Отпуск и архив меняют состав записей, требующих решения.
+  void queryClient.invalidateQueries({ queryKey: queryKeys.clinicAppointments })
 }
 
 /**
@@ -13,13 +15,13 @@ function refetchVets(queryClient: QueryClient): void {
  */
 export async function saveVet(queryClient: QueryClient, request: Promise<Vet>): Promise<Vet> {
   const vet = await request.catch((error: unknown) => {
-    refetchVets(queryClient)
+    refreshVetQueries(queryClient)
     throw error
   })
   queryClient.setQueryData<Vet[]>(queryKeys.clinicVets, (list) => {
     if (!list) return list
     return list.some((item) => item.id === vet.id) ? list.map((item) => (item.id === vet.id ? vet : item)) : [...list, vet]
   })
-  refetchVets(queryClient)
+  refreshVetQueries(queryClient)
   return vet
 }
