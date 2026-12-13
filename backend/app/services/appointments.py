@@ -11,9 +11,9 @@ from app.models.enums import AppointmentStatus, CancelledBy, NotificationType
 from app.repositories.appointment import AppointmentRepository
 from app.repositories.pet import PetRepository
 from app.repositories.vet import VetRepository
-from app.schemas.appointment import AppointmentCreate
+from app.schemas.appointment import AppointmentCreate, ClinicAppointmentFilters
 from app.schemas.slot import SlotOut
-from app.services.booking_notifications import notify_clinic
+from app.services.booking_notifications import notify_clinic, notify_owner
 from app.services.slots import BOOKING_WINDOW, free_slots
 
 
@@ -111,4 +111,64 @@ class AppointmentService:
             cancelled_at=now,
         )
         notify_clinic(self.db, row, NotificationType.appointment_cancelled_by_owner)
+        return row
+
+    def list_for_clinic(
+        self, clinic_id: int, filters: ClinicAppointmentFilters, now: datetime
+    ) -> Sequence[Appointment]:
+        first_day, last_day = filters.date_from, filters.date_to
+        if first_day is not None and last_day is not None and first_day > last_day:
+            raise AppointmentFieldError("date_to", "Конец периода не может быть раньше начала")
+        vet_id = filters.vet_id
+        if vet_id is not None and self.vets.get_for_clinic(vet_id, clinic_id) is None:
+            raise AppointmentFieldError("vet_id", "Врач не найден в этой клинике")
+        starts_at = (
+            datetime.combine(first_day, time.min, tzinfo=self.tz) if first_day is not None else None
+        )
+        ends_before = (
+            datetime.combine(last_day + timedelta(days=1), time.min, tzinfo=self.tz)
+            if last_day is not None and last_day < date.max
+            else None
+        )
+        return self.rows.list_for_clinic(
+            clinic_id,
+            now,
+            status=filters.status,
+            starts_at=starts_at,
+            ends_before=ends_before,
+            vet_id=vet_id,
+            awaiting_outcome=filters.awaiting_outcome,
+            requires_decision=filters.requires_decision,
+        )
+
+    def _lock_clinic_appointment(self, appointment_id: int, clinic_id: int) -> Appointment:
+        row = self.rows.get_for_clinic_update(appointment_id, clinic_id)
+        if row is None:
+            raise AppointmentNotFoundError
+        return row
+
+    def confirm_for_clinic(self, appointment_id: int, clinic_id: int, now: datetime) -> Appointment:
+        row = self._lock_clinic_appointment(appointment_id, clinic_id)
+        if row.status != AppointmentStatus.requested:
+            raise AppointmentConflictError("Подтвердить можно только заявку")
+        if row.has_started(now):
+            raise AppointmentConflictError("Приём уже начался")
+        self.rows.update(row, status=AppointmentStatus.confirmed)
+        notify_owner(self.db, row)
+        return row
+
+    def cancel_for_clinic(
+        self, appointment_id: int, clinic_id: int, comment: str, now: datetime
+    ) -> Appointment:
+        row = self._lock_clinic_appointment(appointment_id, clinic_id)
+        if not row.is_active:
+            raise AppointmentConflictError("Запись уже завершена или отменена")
+        self.rows.update(
+            row,
+            status=AppointmentStatus.cancelled,
+            cancelled_by=CancelledBy.clinic,
+            cancelled_at=now,
+            clinic_comment=comment,
+        )
+        notify_owner(self.db, row)
         return row

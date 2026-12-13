@@ -143,7 +143,7 @@ export interface components {
       read_at: string | null
     }
     NotificationList: { unread_count: number; items: components['schemas']['Notification'][] }
-    ClinicAppointmentCancel: { comment: string }
+    ClinicAppointmentCancel: Generated['ClinicAppointmentCancel']
     /** Карточка питомца для клиники (Р-54). */
     ClinicPetCard: {
       pet: components['schemas']['Pet']
@@ -456,60 +456,6 @@ interface ManualPaths {
       parameters: NoParams
       requestBody?: never
       responses: { 204: NoContent; 401: Json<Schemas['Error']>; 403: Json<Schemas['Error']> }
-    }
-  }
-  '/clinic/appointments': {
-    parameters: NoParams
-    get: {
-      parameters: {
-        query?: {
-          status?: Schemas['AppointmentStatus']
-          date_from?: string
-          date_to?: string
-          vet_id?: number
-          awaiting_outcome?: boolean
-          requires_decision?: boolean
-        }
-        header?: never
-        path?: never
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Appointment'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/clinic/appointments/{id}/confirm': {
-    parameters: AppointmentPath
-    post: {
-      parameters: AppointmentPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Appointment']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/clinic/appointments/{id}/cancel': {
-    parameters: AppointmentPath
-    post: {
-      parameters: AppointmentPath
-      requestBody: Body<Schemas['ClinicAppointmentCancel']>
-      responses: {
-        200: Json<Schemas['Appointment']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
     }
   }
   '/clinic/pets/{pet_id}': {
