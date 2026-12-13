@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import datetime, time
+from datetime import UTC, datetime, time
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -32,7 +32,14 @@ def test_slots_booking_cancel_archive(
     db.flush()
     pet = client.post("/api/pets", headers=owner, json={"name": "Кот", "species": "cat"}).json()
     path = f"/api/pets/{pet['id']}"
-    slots = f"/api/clinics/{clinic.id}/vets/{vet.id}/slots"
+    clinics = client.get("/api/clinics", headers=owner)
+    assert clinics.status_code == 200
+    [chosen_clinic] = clinics.json()
+    clinic_path = f"/api/clinics/{chosen_clinic['id']}"
+    vets = client.get(f"{clinic_path}/vets", headers=owner)
+    assert vets.status_code == 200
+    [chosen_vet] = vets.json()
+    slots = f"{clinic_path}/vets/{chosen_vet['id']}/slots"
 
     def available(day: str) -> list[str]:
         response = client.get(slots, headers=owner, params={"date": day})
@@ -46,8 +53,8 @@ def test_slots_booking_cancel_archive(
     assert starts[0].endswith("09:30:00+03:00")
     body = {
         "pet_id": pet["id"],
-        "vet_id": vet.id,
-        "slot_start": "2026-12-09T06:30:00Z",
+        "vet_id": chosen_vet["id"],
+        "slot_start": datetime.fromisoformat(starts[0]).astimezone(UTC).isoformat(),
         "reason": "checkup",
     }
     assert client.post("/api/appointments", headers=other, json=body).status_code == 422
@@ -100,3 +107,48 @@ def test_slots_booking_cancel_archive(
         NotificationType.appointment_requested,
         NotificationType.appointment_cancelled_pet_archived,
     ]
+
+
+def test_booking_catalog_filters_clinics_and_vets(
+    client: TestClient, db: Session, make_user: Callable[..., User]
+) -> None:
+    owner = auth_headers(make_user())
+    clinic_user = make_user(UserRole.clinic)
+    now = datetime(2026, 12, 9, 9, tzinfo=ZoneInfo("Europe/Moscow"))
+    selected = Clinic(**{**CLINIC, "name": "Бета"}, account=clinic_user)
+    empty = Clinic(**{**CLINIC, "name": "Альфа"})
+    hidden = Clinic(**{**CLINIC, "name": "Архив"}, archived_at=now)
+    db.add_all(
+        [
+            empty,
+            Vet(clinic=selected, full_name="Яковлев"),
+            Vet(clinic=selected, full_name="Иванов"),
+            Vet(clinic=selected, full_name="Петров", on_vacation=True),
+            Vet(clinic=selected, full_name="Сидоров", archived_at=now),
+            Vet(clinic=hidden, full_name="Козлов"),
+        ]
+    )
+    db.flush()
+
+    for url in ("/api/clinics", f"/api/clinics/{selected.id}/vets"):
+        assert client.get(url).status_code == 401
+        assert client.get(url, headers=auth_headers(clinic_user)).status_code == 403
+
+    clinics = client.get("/api/clinics", headers=owner).json()
+    assert [row["id"] for row in clinics] == [empty.id, selected.id]
+    assert set(clinics[0]) == {
+        "id",
+        "name",
+        "address",
+        "phone",
+        "opens_at",
+        "closes_at",
+        "work_days",
+    }
+    assert len(clinics[0]["opens_at"]) == len(clinics[0]["closes_at"]) == 5
+
+    vets = client.get(f"/api/clinics/{selected.id}/vets", headers=owner).json()
+    assert [row["full_name"] for row in vets] == ["Иванов", "Яковлев"]
+    assert client.get(f"/api/clinics/{empty.id}/vets", headers=owner).json() == []
+    for clinic_id in (hidden.id, 999999):
+        assert client.get(f"/api/clinics/{clinic_id}/vets", headers=owner).status_code == 404
