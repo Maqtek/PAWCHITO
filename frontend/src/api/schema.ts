@@ -12,10 +12,6 @@ import type { components as GeneratedComponents, paths as GeneratedPaths } from 
 /** Схемы из openapi.json. */
 type Generated = GeneratedComponents['schemas']
 
-type Json<T> = { headers: { [name: string]: unknown }; content: { 'application/json': T } }
-type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
-type PrescriptionPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
-
 export interface components {
   schemas: {
     Species: 'dog' | 'cat' | 'other'
@@ -108,16 +104,9 @@ export interface components {
     ReminderCreate: Generated['ReminderCreate']
     /** next — следующее дело серии; у разового дела и дела курса — null. */
     ReminderMarked: Generated['ReminderMarked']
-    PrescriptionProgress: { prescription_id: number; total: number; done: number; skipped: number; pending: number }
-    /** Активный курс на главной: дозировка — чтобы курс назывался так же, как его дела (Р-64). */
-    HomeCourse: { prescription_id: number; drug: string; dosage: string; total: number; done: number; skipped: number }
-    /** Сводка главной (Р-64): today — дела на сегодня вместе с просроченными, по времени. */
-    HomeSummary: {
-      pet: components['schemas']['Pet']
-      active_courses: components['schemas']['HomeCourse'][]
-      today: components['schemas']['Reminder'][]
-      next_appointment: components['schemas']['Appointment'] | null
-    }
+    PrescriptionProgress: Generated['PrescriptionProgress']
+    HomeCourse: Generated['HomeCourse']
+    HomeSummary: Generated['HomeSummary']
     /** Событие календаря — запланированное дело: поля для отметки и удаления без второго запроса (Р-65). */
     CalendarReminderEvent: Generated['CalendarReminderEvent']
     CalendarAppointmentEvent: Generated['CalendarAppointmentEvent']
@@ -135,33 +124,6 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
-  '/prescriptions/{id}/progress': {
-    parameters: PrescriptionPath
-    get: {
-      parameters: PrescriptionPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['PrescriptionProgress']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/home/summary': {
-    parameters: NoParams
-    get: {
-      parameters: { query: { pet_id: number }; header?: never; path?: never; cookie?: never }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['HomeSummary']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
   // Генератор OpenAPI представляет binary как string, а браузер отправляет Blob в FormData.
   '/clinic/pets/{pet_id}/photo': Omit<GeneratedPaths['/clinic/pets/{pet_id}/photo'], 'put'> & {
     put: Omit<GeneratedPaths['/clinic/pets/{pet_id}/photo']['put'], 'requestBody'> & {

@@ -99,6 +99,19 @@ class AppointmentRepository(BaseRepository[Appointment]):
         stmt = stmt.order_by(Appointment.slot_start.desc(), Appointment.id.desc())
         return self.session.scalars(stmt).all()
 
+    def next_for_pet(self, pet_id: int, now: datetime) -> Appointment | None:
+        stmt = (
+            select(Appointment)
+            .where(
+                Appointment.pet_id == pet_id,
+                Appointment.status.in_(ACTIVE_STATUSES),
+                Appointment.slot_start > now,
+            )
+            .order_by(Appointment.slot_start, Appointment.id)
+            .limit(1)
+        )
+        return self.session.scalars(stmt).one_or_none()
+
     def busy_slots(self, vet_id: int, start: datetime, end: datetime) -> set[datetime]:
         """Начала занятых слотов врача в [start, end) — чтобы показать свободные (Р-49)."""
         stmt = select(Appointment.slot_start).where(
