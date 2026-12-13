@@ -3749,7 +3749,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Content Too Large */
+            /** @description Фото больше 5 МБ */
             413: {
                 headers: {
                     [name: string]: unknown;

@@ -3339,14 +3339,14 @@
             "description": "Not Found"
           },
           "413": {
+            "description": "Фото больше 5 МБ",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Content Too Large"
+            }
           },
           "415": {
             "content": {

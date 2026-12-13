@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, status
 from app.routers.deps import ClinicId, ObservationPeriod, PetServiceDep
 from app.schemas.clinic_pet import ClinicPetCard, ClinicPetUpdate, PetPhoto, WeightCreate
 from app.schemas.condition import ConditionCreate, ConditionOut
-from app.schemas.errors import error_responses
+from app.schemas.errors import ErrorResponse, error_responses
 from app.schemas.observation import ObservationOut
 from app.schemas.pet import PetOut
 from app.services.pet_photos import InvalidPhotoError, PhotoTooLargeError
@@ -71,7 +71,14 @@ def add_clinic_pet_condition(
         return service.add_condition_for_clinic(pet_id, clinic_id, data)
 
 
-@router.put("/{pet_id}/photo", responses=error_responses(401, 403, 404, 413, 415))
+@router.put(
+    "/{pet_id}/photo",
+    responses={
+        **error_responses(401, 403, 404),
+        413: {"model": ErrorResponse, "description": "Фото больше 5 МБ"},
+        **error_responses(415),
+    },
+)
 def upload_clinic_pet_photo(
     pet_id: int, file: UploadFile, clinic_id: ClinicId, service: PetServiceDep
 ) -> PetPhoto:
