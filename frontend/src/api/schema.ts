@@ -96,15 +96,7 @@ export interface components {
       | { type: 'vaccination'; date: string; data: components['schemas']['Vaccination'] }
       | { type: 'observation'; date: string; data: components['schemas']['Observation'] }
     /** Клиника: часы ЧЧ:ММ одинаковы для всех рабочих дней; work_days — 1 (понедельник) … 7 (воскресенье). */
-    Clinic: {
-      id: number
-      name: string
-      address: string
-      phone: string
-      opens_at: string
-      closes_at: string
-      work_days: number[]
-    }
+    Clinic: Generated['ClinicOut']
     ClinicAccount: { id: number; email: string; is_active: boolean }
     AdminClinic: components['schemas']['Clinic'] & {
       archived_at: string | null
@@ -227,27 +219,6 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
-  '/clinics': {
-    parameters: NoParams
-    get: {
-      parameters: NoParams
-      requestBody?: never
-      responses: { 200: Json<Schemas['Clinic'][]>; 401: Json<Schemas['Error']>; 403: Json<Schemas['Error']> }
-    }
-  }
-  '/clinics/{clinic_id}/vets': {
-    parameters: { query?: never; header?: never; path: { clinic_id: number }; cookie?: never }
-    get: {
-      parameters: { query?: never; header?: never; path: { clinic_id: number }; cookie?: never }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Vet'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-  }
   '/pets/{pet_id}/timeline': {
     parameters: PetPath
     get: {

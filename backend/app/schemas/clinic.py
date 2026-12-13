@@ -60,9 +60,7 @@ class ClinicAccountOut(BaseModel):
     is_active: bool
 
 
-class AdminClinicOut(BaseModel):
-    """AdminClinic из контрактов: Clinic и поля администратора."""
-
+class ClinicOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -72,6 +70,11 @@ class AdminClinicOut(BaseModel):
     opens_at: TimeOut
     closes_at: TimeOut
     work_days: list[int]
+
+
+class AdminClinicOut(ClinicOut):
+    """AdminClinic из контрактов: Clinic и поля администратора."""
+
     archived_at: datetime | None
     account: ClinicAccountOut | None
     future_appointments_count: int = 0
