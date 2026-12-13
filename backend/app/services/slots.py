@@ -3,10 +3,11 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from app.core.config import settings
+from app.models.appointment import SLOT
 from app.models.clinic import Clinic
 from app.schemas.slot import SlotOut
 
-SLOT_DURATION = timedelta(minutes=30)
+SLOT_DURATION = SLOT
 BOOKING_WINDOW = timedelta(days=30)
 
 

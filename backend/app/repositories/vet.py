@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 
 from app.core.config import settings
+from app.models.clinic import Clinic
 from app.models.vet import Vet
 from app.repositories.base import BaseRepository
 
@@ -50,3 +51,13 @@ class VetRepository(BaseRepository[Vet]):
             self.session.flush()
 
         return vet
+
+    def get_for_booking(self, vet_id: int) -> Vet | None:
+        """Сохраняем расписание и доступность врача до конца создания записи."""
+        stmt = (
+            select(Vet)
+            .join(Vet.clinic)
+            .where(Vet.id == vet_id)
+            .with_for_update(read=True, of=(Clinic, Vet))
+        )
+        return self.session.scalars(stmt).one_or_none()

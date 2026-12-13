@@ -19,6 +19,7 @@ from app.repositories.user import UserRepository
 from app.services.appointments import AppointmentService
 from app.services.auth import AuthService
 from app.services.clinics import ClinicService
+from app.services.pets import PetService
 from app.services.rate_limit import AttemptLimiter
 from app.services.users import UserService
 
@@ -151,19 +152,15 @@ def get_booking_now() -> datetime:
 BookingNow = Annotated[datetime, Depends(get_booking_now)]
 
 
-def get_busy_starts(vet_id: int) -> set[datetime]:
-    """Временный источник занятости до появления таблицы записей."""
-    return set()
-
-
-BusyStarts = Annotated[set[datetime], Depends(get_busy_starts)]
-
-
-def get_appointment_service() -> AppointmentService:
-    raise HTTPException(
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-        "Сервис записи на приём пока недоступен",
-    )
+def get_appointment_service(db: DbSession) -> AppointmentService:
+    return AppointmentService(db)
 
 
 AppointmentServiceDep = Annotated[AppointmentService, Depends(get_appointment_service)]
+
+
+def get_pet_service(db: DbSession) -> PetService:
+    return PetService(db)
+
+
+PetServiceDep = Annotated[PetService, Depends(get_pet_service)]

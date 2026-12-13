@@ -1,15 +1,20 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, StrictInt, StringConstraints, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    StrictInt,
+    StringConstraints,
+    field_validator,
+)
 from pydantic_core import PydanticCustomError
 
+from app.models.enums import AppointmentReason, AppointmentStatus, CancelledBy
 from app.schemas.fields import _text_without_control_chars
 from app.schemas.pet import ClinicRef
-
-AppointmentReason = Literal["checkup", "vaccination", "illness", "follow_up", "other"]
-AppointmentStatus = Literal["requested", "confirmed", "completed", "cancelled"]
-CancelledBy = Literal["owner", "clinic", "system"]
+from app.schemas.vaccination import VaccinationOut
 
 Comment = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 
@@ -51,7 +56,27 @@ class AppointmentVetRef(BaseModel):
     full_name: str
 
 
+class PrescriptionOut(BaseModel):
+    id: int
+    drug: str
+    dosage: str
+    times: list[str]
+    duration_days: int
+    start_date: date
+
+
+class AppointmentOutcomeOut(BaseModel):
+    conclusion: str
+    recommendations: str | None
+    care_status: Literal["routine", "attention", "treatment", "recovery", "prevention"]
+    completed_at: datetime
+    prescriptions: list[PrescriptionOut]
+    vaccinations: list[VaccinationOut]
+
+
 class AppointmentOut(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     id: int
     pet: AppointmentPetRef
     clinic: ClinicRef
@@ -63,4 +88,4 @@ class AppointmentOut(BaseModel):
     status: AppointmentStatus
     cancelled_by: CancelledBy | None
     clinic_comment: str | None
-    outcome: None = None
+    outcome: AppointmentOutcomeOut | None = None
