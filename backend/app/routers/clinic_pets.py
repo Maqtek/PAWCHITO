@@ -1,14 +1,15 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, UploadFile, status
 
 from app.routers.deps import ClinicId, ObservationPeriod, PetServiceDep
-from app.schemas.clinic_pet import ClinicPetCard, ClinicPetUpdate, WeightCreate
+from app.schemas.clinic_pet import ClinicPetCard, ClinicPetUpdate, PetPhoto, WeightCreate
 from app.schemas.condition import ConditionCreate, ConditionOut
-from app.schemas.errors import error_responses
+from app.schemas.errors import ErrorResponse, error_responses
 from app.schemas.observation import ObservationOut
 from app.schemas.pet import PetOut
+from app.services.pet_photos import InvalidPhotoError, PhotoTooLargeError
 from app.services.pets import ClinicPetEditForbiddenError, PetNotFoundError
 
 router = APIRouter(prefix="/clinic/pets", tags=["clinic-pets"])
@@ -68,3 +69,25 @@ def add_clinic_pet_condition(
 ) -> ConditionOut:
     with _pet_access_errors():
         return service.add_condition_for_clinic(pet_id, clinic_id, data)
+
+
+@router.put(
+    "/{pet_id}/photo",
+    responses={
+        **error_responses(401, 403, 404),
+        413: {"model": ErrorResponse, "description": "Фото больше 5 МБ"},
+        **error_responses(415),
+    },
+)
+def upload_clinic_pet_photo(
+    pet_id: int, file: UploadFile, clinic_id: ClinicId, service: PetServiceDep
+) -> PetPhoto:
+    with _pet_access_errors():
+        try:
+            return service.update_photo_for_clinic(pet_id, clinic_id, file.file)
+        except PhotoTooLargeError:
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Фото больше 5 МБ") from None
+        except InvalidPhotoError:
+            raise HTTPException(
+                status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Загрузите фото в JPEG, PNG или WebP"
+            ) from None

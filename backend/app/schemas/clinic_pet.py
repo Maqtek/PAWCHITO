@@ -26,3 +26,7 @@ class ClinicPetUpdate(PetFields):
 class WeightCreate(BaseModel):
     date: PastDate
     weight: Weight
+
+
+class PetPhoto(BaseModel):
+    photo_url: str

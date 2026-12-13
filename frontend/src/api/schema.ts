@@ -138,7 +138,7 @@ export interface components {
     /** Клиника меняет только породу, дату рождения и пол (Р-57). */
     ClinicPetUpdate: Generated['ClinicPetUpdate']
     WeightCreate: Generated['WeightCreate']
-    PetPhoto: { photo_url: string }
+    PetPhoto: Generated['PetPhoto']
     /** Дело: курса (по рецепту) или своё. `is_overdue` — «Запланировано», а `due_at` прошло (Р-60). */
     Reminder: {
       id: number
@@ -385,19 +385,10 @@ interface ManualPaths {
       }
     }
   }
-  '/clinic/pets/{pet_id}/photo': {
-    parameters: PetPath
-    put: {
-      parameters: PetPath
+  // Генератор OpenAPI представляет binary как string, а браузер отправляет Blob в FormData.
+  '/clinic/pets/{pet_id}/photo': Omit<GeneratedPaths['/clinic/pets/{pet_id}/photo'], 'put'> & {
+    put: Omit<GeneratedPaths['/clinic/pets/{pet_id}/photo']['put'], 'requestBody'> & {
       requestBody: { content: { 'multipart/form-data': { file: Blob } } }
-      responses: {
-        200: Json<Schemas['PetPhoto']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        413: Json<Schemas['Error']>
-        415: Json<Schemas['Error']>
-      }
     }
   }
   '/admin/clinics': {
