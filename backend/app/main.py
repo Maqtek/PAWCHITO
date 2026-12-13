@@ -17,6 +17,7 @@ from app.routers.health import router as health_router
 from app.routers.media import router as media_router
 from app.routers.notifications import router as notifications_router
 from app.routers.pets import router as pets_router
+from app.routers.reminders import router as reminders_router
 from app.routers.slots import router as slots_router
 from app.routers.users import router as users_router
 from app.routers.vets import router as vets_router
@@ -51,3 +52,4 @@ app.include_router(appointments_router, prefix=API_PREFIX)
 app.include_router(clinic_appointments_router, prefix=API_PREFIX)
 app.include_router(clinic_pets_router, prefix=API_PREFIX)
 app.include_router(notifications_router, prefix=API_PREFIX)
+app.include_router(reminders_router, prefix=API_PREFIX)
