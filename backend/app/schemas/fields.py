@@ -136,3 +136,10 @@ def _reject_null(value: Any) -> Any:
 
 # PATCH: поле можно не присылать, но явный null — 422, а не «не менять» (Р-34)
 NotNull = BeforeValidator(_reject_null)
+
+
+def omit_null_schema(schema: dict[str, Any]) -> None:
+    """Убирает null из схемы поля, где NotNull разрешает только пропуск значения."""
+    branches = schema.pop("anyOf")
+    schema.update(next(branch for branch in branches if branch.get("type") != "null"))
+    schema.pop("default", None)

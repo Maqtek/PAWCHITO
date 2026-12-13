@@ -19,6 +19,7 @@ from app.schemas.outcome import OutcomeCreate, OutcomeResult
 from app.services.appointment_views import appointment_outputs
 from app.services.appointments import AppointmentConflictError, AppointmentNotFoundError
 from app.services.booking_notifications import notify_outcome
+from app.services.pets import apply_clinic_pet_update
 
 
 class OutcomeDatesError(Exception):
@@ -104,11 +105,7 @@ class OutcomeService:
                 pet_id=pet.id, date=visit_day, weight=update.weight, source=DataSource.clinic
             )
             changes.append("вес")
-        labels = {"breed": "порода", "birth_date": "дата рождения", "sex": "пол"}
-        for field, value in update.model_dump(exclude_unset=True, exclude={"weight"}).items():
-            if getattr(pet, field) != value:
-                setattr(pet, field, value)
-                changes.append(labels[field])
+        changes.extend(apply_clinic_pet_update(pet, update))
         if data.conditions:
             changes.append("особенности здоровья")
 
