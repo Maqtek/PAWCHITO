@@ -31,11 +31,15 @@ class NotificationRepository(BaseRepository[Notification]):
         )
         return self.session.scalar(stmt) or 0
 
-    def get_owned(self, notification_id: int, user_id: int) -> Notification | None:
+    def get_owned(
+        self, notification_id: int, user_id: int, *, for_update: bool = False
+    ) -> Notification | None:
         """Уведомление, только если оно этого пользователя (иначе API отдаёт 404)."""
         stmt = select(Notification).where(
             Notification.id == notification_id, Notification.user_id == user_id
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         return self.session.scalars(stmt).one_or_none()
 
     def mark_read(self, notification: Notification, at: datetime) -> None:

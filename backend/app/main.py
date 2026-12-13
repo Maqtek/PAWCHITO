@@ -14,6 +14,7 @@ from app.routers.clinic_appointments import router as clinic_appointments_router
 from app.routers.clinic_pets import router as clinic_pets_router
 from app.routers.errors import too_many_attempts_handler
 from app.routers.health import router as health_router
+from app.routers.notifications import router as notifications_router
 from app.routers.pets import router as pets_router
 from app.routers.slots import router as slots_router
 from app.routers.users import router as users_router
@@ -47,3 +48,4 @@ app.include_router(slots_router, prefix=API_PREFIX)
 app.include_router(appointments_router, prefix=API_PREFIX)
 app.include_router(clinic_appointments_router, prefix=API_PREFIX)
 app.include_router(clinic_pets_router, prefix=API_PREFIX)
+app.include_router(notifications_router, prefix=API_PREFIX)

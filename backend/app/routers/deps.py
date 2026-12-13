@@ -136,6 +136,7 @@ def require_role(*roles: UserRole) -> Callable[[User], User]:
 OwnerUser = Annotated[User, Depends(require_role(UserRole.owner))]
 ClinicUser = Annotated[User, Depends(require_role(UserRole.clinic))]
 AdminUser = Annotated[User, Depends(require_role(UserRole.admin))]
+NotificationUser = Annotated[User, Depends(require_role(UserRole.owner, UserRole.clinic))]
 
 
 def get_clinic_id(user: ClinicUser) -> int:

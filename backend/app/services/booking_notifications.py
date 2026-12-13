@@ -62,12 +62,15 @@ def notify_owner(db: Session, row: Appointment) -> None:
     if row.status == AppointmentStatus.confirmed:
         event = NotificationType.appointment_confirmed
         text = (
-            f"Запись подтверждена: {row.clinic.name}, {when}, "
+            f"Клиника «{row.clinic.name}» подтвердила запись: {row.pet.name}, {when}, "
             f"врач {_short_vet_name(row.vet.full_name)}"
         )
     else:
         event = NotificationType.appointment_cancelled_by_clinic
-        text = f"Запись отменена клиникой: {when}. {row.clinic_comment}"
+        text = (
+            f"Клиника «{row.clinic.name}» отменила запись: {row.pet.name}, {when}. "
+            f"Комментарий: «{row.clinic_comment}»"
+        )
     NotificationRepository(db).create(
         user_id=row.pet.owner_id, type=event, text=text, link=f"/appointments/{row.id}"
     )

@@ -147,4 +147,10 @@ def test_clinic_appointments(
         (NotificationType.appointment_confirmed, f"/appointments/{future}"),
         (NotificationType.appointment_cancelled_by_clinic, f"/appointments/{past}"),
     ]
-    assert "Неявка\nПозвоните" in notices[1].text
+    assert notices[0].text == (
+        "Клиника «ВетДоктор» подтвердила запись: Кот, 9 декабря в 21:00, врач Петров П.П."
+    )
+    assert notices[1].text == (
+        "Клиника «ВетДоктор» отменила запись: Кот, 9 декабря в 00:00. "
+        "Комментарий: «Неявка\nПозвоните»"
+    )
