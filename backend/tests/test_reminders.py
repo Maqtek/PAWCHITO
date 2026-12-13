@@ -169,3 +169,62 @@ def test_course_and_completed_reminders_are_read_only(
         client.post(f"/api/pets/{pet_id}/archive", headers=owner).json()["deleted_reminders"] == 1
     )
     assert [item["id"] for item in client.get(URL, headers=owner).json()] == [history.id]
+
+
+def test_mark_reminders_by_moscow_day_and_keep_series_schedule(
+    client: TestClient, make_user: Callable[..., User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = NOW
+    monkeypatch.setitem(app.dependency_overrides, get_booking_now, lambda: now)
+    owner = auth_headers(make_user())
+    other = auth_headers(make_user())
+    pet_id = create_pet(client, owner)
+
+    def create(due_at: str, interval: int | None = None) -> int:
+        response = client.post(
+            URL,
+            headers=owner,
+            json={
+                "pet_id": pet_id,
+                "title": "Уход",
+                "due_at": due_at,
+                "repeat_interval_days": interval,
+            },
+        )
+        assert response.status_code == 201, response.text
+        return response.json()["id"]
+
+    today = create("2026-12-09T23:59:00+03:00")
+    tomorrow = create("2026-12-09T21:00:00Z")
+    first = create("2026-12-09T00:01:00+03:00", interval=3)
+
+    assert client.post(f"{URL}/{today}/done").status_code == 401
+    assert client.post(f"{URL}/{today}/skip", headers=other).status_code == 404
+    blocked = client.post(f"{URL}/{tomorrow}/skip", headers=owner)
+    assert blocked.status_code == 409
+    assert blocked.json()["detail"] == "Дело ещё не наступило"
+
+    done = client.post(f"{URL}/{today}/done", headers=owner)
+    assert done.status_code == 200 and done.json()["next"] is None
+    assert done.json()["reminder"]["status"] == "done"
+    assert datetime.fromisoformat(done.json()["reminder"]["done_at"]) == now
+    repeated = client.post(f"{URL}/{today}/skip", headers=owner)
+    assert repeated.status_code == 409
+    assert repeated.json()["detail"] == "Дело уже отмечено"
+
+    now = NOW + timedelta(days=10)
+    skipped = client.post(f"{URL}/{first}/skip", headers=owner).json()
+    assert skipped["reminder"]["status"] == "skipped"
+    assert datetime.fromisoformat(skipped["reminder"]["done_at"]) == now
+    second = skipped["next"]
+    assert second["series_id"] == first
+    assert second["due_at"] == "2026-12-12T00:01:00+03:00"
+    assert second["status"] == "pending" and second["is_overdue"] is True
+    assert second["done_at"] is None and second["repeat_interval_days"] == 3
+    assert client.post(f"{URL}/{first}/done", headers=owner).status_code == 409
+
+    second_id = second["id"]
+    third = client.post(f"{URL}/{second_id}/done", headers=owner).json()["next"]
+    assert third["due_at"] == "2026-12-15T00:01:00+03:00" and third["series_id"] == first
+    rows = client.get(URL, headers=owner, params={"status": "pending"}).json()
+    assert [row["id"] for row in rows] == [tomorrow, third["id"]]

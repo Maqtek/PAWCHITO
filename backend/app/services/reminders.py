@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
@@ -129,6 +130,23 @@ class ReminderService:
                 (row.series_id or row.id) if data.repeat_interval_days is not None else None
             )
         return self.rows.update(row, **changes) if changes else row
+
+    def mark(
+        self,
+        reminder_id: int,
+        owner_id: int,
+        status: Literal[ReminderStatus.done, ReminderStatus.skipped],
+        now: datetime,
+    ) -> tuple[Reminder, Reminder | None]:
+        # Архивирование берёт блокировку питомца до удаления запланированных дел.
+        if not self.rows.lock_pet_for_owner(reminder_id, owner_id):
+            raise ReminderNotFoundError
+        row = self._lock_owned(reminder_id, owner_id)
+        if row.status != ReminderStatus.pending:
+            raise ReminderConflictError("Дело уже отмечено")
+        if row.due_at.astimezone(self.tz).date() > now.astimezone(self.tz).date():
+            raise ReminderConflictError("Дело ещё не наступило")
+        return row, self.rows.mark(row, status, now.astimezone(self.tz))
 
     def delete(self, reminder_id: int, owner_id: int) -> None:
         row = self._lock_owned(reminder_id, owner_id)

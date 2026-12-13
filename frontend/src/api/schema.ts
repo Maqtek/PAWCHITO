@@ -16,7 +16,6 @@ type Json<T> = { headers: { [name: string]: unknown }; content: { 'application/j
 type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
 type ClinicPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type PetPath = { query?: never; header?: never; path: { pet_id: number }; cookie?: never }
-type ReminderPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type PrescriptionPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
 type Body<T> = { content: { 'application/json': T } }
 
@@ -134,7 +133,7 @@ export interface components {
     Reminder: Generated['ReminderOut']
     ReminderCreate: Generated['ReminderCreate']
     /** next — следующее дело серии; у разового дела и дела курса — null. */
-    ReminderMarked: { reminder: components['schemas']['Reminder']; next: components['schemas']['Reminder'] | null }
+    ReminderMarked: Generated['ReminderMarked']
     PrescriptionProgress: { prescription_id: number; total: number; done: number; skipped: number; pending: number }
     /** Активный курс на главной: дозировка — чтобы курс назывался так же, как его дела (Р-64). */
     HomeCourse: { prescription_id: number; drug: string; dosage: string; total: number; done: number; skipped: number }
@@ -214,34 +213,6 @@ interface ManualPaths {
         403: Json<Schemas['Error']>
         404: Json<Schemas['Error']>
         422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/reminders/{id}/done': {
-    parameters: ReminderPath
-    post: {
-      parameters: ReminderPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['ReminderMarked']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/reminders/{id}/skip': {
-    parameters: ReminderPath
-    post: {
-      parameters: ReminderPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['ReminderMarked']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
       }
     }
   }

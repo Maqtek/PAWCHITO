@@ -5,9 +5,16 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.exceptions import RequestValidationError
 
+from app.models.enums import ReminderStatus
 from app.routers.deps import BookingNow, OwnerUser, ReminderServiceDep
 from app.schemas.errors import error_responses as errors
-from app.schemas.reminder import ReminderCreate, ReminderFilters, ReminderOut, ReminderUpdate
+from app.schemas.reminder import (
+    ReminderCreate,
+    ReminderFilters,
+    ReminderMarked,
+    ReminderOut,
+    ReminderUpdate,
+)
 from app.services.reminders import (
     ReminderConflictError,
     ReminderFieldError,
@@ -68,3 +75,32 @@ def update_reminder(
 def delete_reminder(id: int, owner: OwnerUser, service: ReminderServiceDep) -> None:
     with _reminder_errors():
         service.delete(id, owner.id)
+
+
+def _mark_reminder(
+    reminder_id: int,
+    owner_id: int,
+    state: Literal[ReminderStatus.done, ReminderStatus.skipped],
+    now: BookingNow,
+    service: ReminderServiceDep,
+) -> ReminderMarked:
+    with _reminder_errors():
+        row, next_row = service.mark(reminder_id, owner_id, state, now)
+        return ReminderMarked(
+            reminder=reminder_out(row, now),
+            next=reminder_out(next_row, now) if next_row is not None else None,
+        )
+
+
+@router.post("/{id}/done", responses=errors(401, 403, 404, 409))
+def complete_reminder(
+    id: int, owner: OwnerUser, now: BookingNow, service: ReminderServiceDep
+) -> ReminderMarked:
+    return _mark_reminder(id, owner.id, ReminderStatus.done, now, service)
+
+
+@router.post("/{id}/skip", responses=errors(401, 403, 404, 409))
+def skip_reminder(
+    id: int, owner: OwnerUser, now: BookingNow, service: ReminderServiceDep
+) -> ReminderMarked:
+    return _mark_reminder(id, owner.id, ReminderStatus.skipped, now, service)

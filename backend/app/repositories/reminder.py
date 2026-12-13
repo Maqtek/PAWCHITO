@@ -69,6 +69,24 @@ class ReminderRepository(BaseRepository[Reminder]):
             stmt = stmt.where(Reminder.prescription_id == prescription_id)
         return self.session.scalars(stmt.order_by(Reminder.due_at, Reminder.id)).all()
 
+    def lock_pet_for_owner(self, reminder_id: int, owner_id: int) -> bool:
+        stmt = (
+            select(Pet.id)
+            .join(Reminder, Reminder.pet_id == Pet.id)
+            .where(Reminder.id == reminder_id, Pet.owner_id == owner_id)
+            .with_for_update(of=Pet)
+        )
+        return self.session.scalar(stmt) is not None
+
+    def mark(self, row: Reminder, status: ReminderStatus, at: datetime) -> Reminder | None:
+        row.status = status
+        row.done_at = at
+        next_row = row.next_in_series()
+        if next_row is not None:
+            self.session.add(next_row)
+        self.session.flush()
+        return next_row
+
     def get_owned(
         self, reminder_id: int, owner_id: int, *, for_update: bool = False
     ) -> Reminder | None:
@@ -79,7 +97,7 @@ class ReminderRepository(BaseRepository[Reminder]):
             .where(Reminder.id == reminder_id, Pet.owner_id == owner_id)
         )
         if for_update:
-            stmt = stmt.with_for_update(of=Reminder)
+            stmt = stmt.with_for_update(of=Reminder).execution_options(populate_existing=True)
         return self.session.scalars(stmt).one_or_none()
 
     def delete_future_in_series(self, row: Reminder) -> None:
