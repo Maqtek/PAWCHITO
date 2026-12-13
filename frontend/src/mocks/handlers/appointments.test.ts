@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Appointment, Clinic, Slot, Vet } from '../../api/schema'
 import { setSeedClock } from '../../test/clock'
 import { accessToken, call, locs, owner } from '../../test/mock-api'
-import { readServer } from '../server-state'
+import { readServer, updateServer, type MockClinic } from '../server-state'
 
 const book = (token: string, body: Record<string, unknown>) =>
   call('POST', '/appointments', {
@@ -20,7 +20,45 @@ describe('запись: клиники и врачи', () => {
     expect((await call('GET', '/clinics', { token: await accessToken('clinic@example.com') })).status).toBe(403)
     const clinics = (await (await call('GET', '/clinics', { token: await owner() })).json()) as Clinic[]
     expect(clinics.map((clinic) => clinic.name)).toEqual(['ВетДоктор', 'Зоовет', 'Клиника «Новая»'])
-    expect(Object.keys(clinics[0]).sort()).toEqual(['address', 'closes_at', 'id', 'name', 'opens_at', 'phone', 'work_days'])
+    expect(Object.keys(clinics[0]).sort()).toEqual([
+      'address',
+      'closes_at',
+      'id',
+      'location',
+      'name',
+      'opens_at',
+      'phone',
+      'work_days',
+    ])
+  })
+
+  it('карточка клиники: активная — с точкой или null; скрытая и несуществующая — 404; только владелец (Р-68)', async () => {
+    const token = await owner()
+    const response = await call('GET', '/clinics/2', { token })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      id: 2,
+      name: 'ВетДоктор',
+      address: 'ул. Ленина, 10',
+      phone: '+79990000000',
+      opens_at: '09:00',
+      closes_at: '20:00',
+      work_days: [1, 2, 3, 4, 5, 6],
+      location: { lat: 55.7601, lng: 37.6186 },
+    })
+    expect(((await (await call('GET', '/clinics/4', { token })).json()) as Clinic).location).toBeNull()
+    expect((await call('GET', '/clinics/5', { token })).status).toBe(404)
+    expect((await call('GET', '/clinics/999', { token })).status).toBe(404)
+    expect((await call('GET', '/clinics/2', { token: await accessToken('clinic@example.com') })).status).toBe(403)
+    expect((await call('GET', '/clinics/2')).status).toBe(401)
+  })
+
+  it('состояние моков, сохранённое до карты: клиника без поля location отвечает location: null', async () => {
+    updateServer((state) => {
+      delete (state.clinics[0] as Partial<MockClinic>).location
+    })
+    const clinic = (await (await call('GET', '/clinics/2', { token: await owner() })).json()) as Clinic
+    expect(clinic.location).toBeNull()
   })
 
   it('врачи клиники без отпуска и архива, по ФИО; скрытая клиника — 404', async () => {

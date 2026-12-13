@@ -6,6 +6,8 @@ import type {
   AppointmentReason,
   AppointmentStatus,
   CancelledBy,
+  Clinic,
+  ClinicLocation,
   Condition,
   ConditionCreate,
   NotificationType,
@@ -54,6 +56,8 @@ export interface MockClinic {
   closes_at: string
   work_days: number[]
   archived_at: string | null
+  /** Точка на карте (Р-67). В состоянии, сохранённом до карты, поля нет — читать через ?? null. */
+  location: ClinicLocation | null
   /**
    * Число будущих записей для админки — счётчик seed, на нём держатся тесты этапа 3. Настоящие записи (этап 7) он не
    * учитывает, но при скрытии клиники они тоже отменяются.
@@ -162,7 +166,7 @@ type ClinicFields = Pick<MockClinic, 'id' | 'name' | 'address' | 'phone' | 'open
 /** Клиника: не скрыта, будущих записей в счётчике seed нет. */
 export function newClinic(fields: ClinicFields): MockClinic {
   const { id, name, address, phone, opens_at, closes_at, work_days, ...rest } = fields
-  return { id, name, address, phone, opens_at, closes_at, work_days, archived_at: null, futureAppointments: 0, ...rest }
+  return { id, name, address, phone, opens_at, closes_at, work_days, archived_at: null, futureAppointments: 0, location: null, ...rest }
 }
 
 /** Врач: без специализации, не в отпуске, не в архиве. */
@@ -391,10 +395,10 @@ export function seedState({ refreshDelayMs = DEFAULT_REFRESH_DELAY_MS }: { refre
     ],
     nextUserId: 100,
     clinics: [
-      newClinic({ id: 2, name: 'ВетДоктор', address: 'ул. Ленина, 10', phone: '+79990000000', opens_at: '09:00', closes_at: '20:00', work_days: [1, 2, 3, 4, 5, 6], futureAppointments: 7 }),
-      newClinic({ id: 3, name: 'Клиника «Новая»', address: 'пр. Мира, 5', phone: '+79991112233', opens_at: '10:00', closes_at: '19:00', work_days: [1, 2, 3, 4, 5] }),
+      newClinic({ id: 2, name: 'ВетДоктор', address: 'ул. Ленина, 10', phone: '+79990000000', opens_at: '09:00', closes_at: '20:00', work_days: [1, 2, 3, 4, 5, 6], futureAppointments: 7, location: { lat: 55.7601, lng: 37.6186 } }),
+      newClinic({ id: 3, name: 'Клиника «Новая»', address: 'пр. Мира, 5', phone: '+79991112233', opens_at: '10:00', closes_at: '19:00', work_days: [1, 2, 3, 4, 5], location: { lat: 55.7812, lng: 37.6334 } }),
       newClinic({ id: 4, name: 'Зоовет', address: 'ул. Садовая, 21', phone: '+79993334455', opens_at: '08:00', closes_at: '22:00', work_days: [1, 2, 3, 4, 5, 6, 7] }),
-      newClinic({ id: 5, name: 'Айболит', address: 'ул. Чехова, 3', phone: '+79995556677', opens_at: '09:00', closes_at: '18:00', work_days: [1, 2, 3, 4, 5], archived_at: '2026-10-01T12:00:00+03:00' }),
+      newClinic({ id: 5, name: 'Айболит', address: 'ул. Чехова, 3', phone: '+79995556677', opens_at: '09:00', closes_at: '18:00', work_days: [1, 2, 3, 4, 5], archived_at: '2026-10-01T12:00:00+03:00', location: { lat: 55.7415, lng: 37.5891 } }),
     ],
     nextClinicId: 100,
     vets: [
@@ -558,6 +562,12 @@ export function registerFailure(state: MockServerState, email: string): void {
 /** Сброс счётчика и паузы: после удачной попытки и при сбросе пароля клиники администратором. */
 export function clearFailures(state: MockServerState, email: string): void {
   delete state.attempts[emailKey(email)]
+}
+
+/** Ответ Clinic для владельца: без полей админки, точка — null, если её нет (Р-67). */
+export function toClinic(clinic: MockClinic): Clinic {
+  const { id, name, address, phone, opens_at, closes_at, work_days } = clinic
+  return { id, name, address, phone, opens_at, closes_at, work_days, location: clinic.location ?? null }
 }
 
 /** Ответ AdminClinic: аккаунт — по clinic_id, число будущих записей — из клиники. */

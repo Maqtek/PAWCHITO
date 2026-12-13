@@ -15,6 +15,7 @@ type Generated = GeneratedComponents['schemas']
 type Json<T> = { headers: { [name: string]: unknown }; content: { 'application/json': T } }
 type NoParams = { query?: never; header?: never; path?: never; cookie?: never }
 type PrescriptionPath = { query?: never; header?: never; path: { id: number }; cookie?: never }
+type ClinicIdPath = { query?: never; header?: never; path: { clinic_id: number }; cookie?: never }
 
 export interface components {
   schemas: {
@@ -71,8 +72,13 @@ export interface components {
       | Generated['TimelinePrescription']
       | Generated['TimelineVaccination']
       | Generated['TimelineObservation']
-    /** Клиника: часы ЧЧ:ММ одинаковы для всех рабочих дней; work_days — 1 (понедельник) … 7 (воскресенье). */
-    Clinic: Generated['ClinicOut']
+    /** Точка клиники на карте, градусы WGS 84 (Р-67). Описана вручную, пока бэкенд не отдаёт location (#195). */
+    Location: { lat: number; lng: number }
+    /**
+     * Клиника: часы ЧЧ:ММ одинаковы для всех рабочих дней; work_days — 1 (понедельник) … 7 (воскресенье).
+     * location необязательно, пока его нет в openapi.json (#195): нет поля — то же, что null, клиники нет на карте.
+     */
+    Clinic: Generated['ClinicOut'] & { location?: components['schemas']['Location'] | null }
     ClinicAccount: Generated['ClinicAccountOut']
     /** Клиника в админке; future_appointments_count — столько записей отменит скрытие. */
     AdminClinic: Generated['AdminClinicOut']
@@ -135,6 +141,20 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
+  /** Карточка клиники для владельца (Р-68), пока бэкенд её не отдаёт (#196). */
+  '/clinics/{clinic_id}': {
+    parameters: ClinicIdPath
+    get: {
+      parameters: ClinicIdPath
+      requestBody?: never
+      responses: {
+        200: Json<Schemas['Clinic']>
+        401: Json<Schemas['Error']>
+        403: Json<Schemas['Error']>
+        404: Json<Schemas['Error']>
+      }
+    }
+  }
   '/prescriptions/{id}/progress': {
     parameters: PrescriptionPath
     get: {
@@ -234,6 +254,8 @@ export type UserUpdate = Generated['UserUpdate']
 export type RecoveryCodeRequest = Generated['RecoveryCodeIn']
 export type ValidationError = Generated['ValidationError']
 export type Clinic = Schemas['Clinic']
+/** Не Location: так называется глобальный тип браузера window.location. */
+export type ClinicLocation = Schemas['Location']
 export type AdminClinic = Schemas['AdminClinic']
 export type ClinicCreate = Schemas['ClinicCreate']
 export type ClinicUpdate = Schemas['ClinicUpdate']
