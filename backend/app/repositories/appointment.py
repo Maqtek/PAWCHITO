@@ -55,7 +55,11 @@ class AppointmentRepository(BaseRepository[Appointment]):
         """
         stmt = (
             select(Appointment)
-            .where(Appointment.pet_id == pet_id, Appointment.status.in_(ACTIVE_STATUSES))
+            .where(
+                Appointment.pet_id == pet_id,
+                Appointment.status.in_(ACTIVE_STATUSES),
+                Appointment.slot_start > at,
+            )
             .with_for_update()
         )
         cancelled = list(self.session.scalars(stmt).all())

@@ -1,20 +1,25 @@
 """Зависимости FastAPI для роутеров."""
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import Cookie, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.cookies import REFRESH_COOKIE_NAME
 from app.core.redis import redis_client
 from app.core.security import InvalidTokenError, decode_access_token
 from app.db.session import get_db
 from app.models import User, UserRole
 from app.repositories.user import UserRepository
+from app.services.appointments import AppointmentService
 from app.services.auth import AuthService
 from app.services.clinics import ClinicService
+from app.services.pets import PetService
 from app.services.rate_limit import AttemptLimiter
 from app.services.users import UserService
 
@@ -138,3 +143,24 @@ def get_clinic_id(user: ClinicUser) -> int:
 
 
 ClinicId = Annotated[int, Depends(get_clinic_id)]
+
+
+def get_booking_now() -> datetime:
+    return datetime.now(ZoneInfo(settings.timezone))
+
+
+BookingNow = Annotated[datetime, Depends(get_booking_now)]
+
+
+def get_appointment_service(db: DbSession) -> AppointmentService:
+    return AppointmentService(db)
+
+
+AppointmentServiceDep = Annotated[AppointmentService, Depends(get_appointment_service)]
+
+
+def get_pet_service(db: DbSession) -> PetService:
+    return PetService(db)
+
+
+PetServiceDep = Annotated[PetService, Depends(get_pet_service)]

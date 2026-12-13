@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from fastapi.exceptions import RequestValidationError
 
 from app.core.config import settings
-from app.models.enums import DataSource
+from app.models.enums import AppointmentStatus, DataSource
 from app.models.health import PetCondition, Vaccination
 from app.models.pet import Pet
 from app.repositories.health import (
@@ -14,9 +14,11 @@ from app.repositories.health import (
     VaccinationRepository,
 )
 from app.repositories.pet import PetRepository
-from app.routers.deps import DbSession, OwnerUser
+from app.routers.deps import AppointmentServiceDep, BookingNow, DbSession, OwnerUser, PetServiceDep
+from app.schemas.appointment import AppointmentOut
 from app.schemas.condition import ConditionCreate, ConditionOut, ConditionUpdate
 from app.schemas.dates import CalendarDate
+from app.schemas.errors import error_responses
 from app.schemas.observation import (
     EMPTY_MESSAGE,
     OBSERVATION_FIELDS,
@@ -26,6 +28,8 @@ from app.schemas.observation import (
 )
 from app.schemas.pet import PetArchived, PetCreate, PetOut, PetUpdate
 from app.schemas.vaccination import VaccinationCreate, VaccinationOut, VaccinationUpdate
+from app.services.appointments import AppointmentNotFoundError
+from app.services.pets import PetNotFoundError
 
 router = APIRouter(prefix="/pets", tags=["pets"])
 
@@ -63,14 +67,15 @@ def update_pet(pet_id: int, data: PetUpdate, owner: OwnerUser, db: DbSession) ->
 
 
 @router.post("/{pet_id}/archive")
-def archive_pet(pet_id: int, owner: OwnerUser, db: DbSession) -> PetArchived:
-    pets = PetRepository(db)
-    pet = _owned(pets, pet_id, owner.id, for_update=True)
-    if not pet.is_archived:
-        pets.update(pet, archived_at=datetime.now(ZoneInfo(settings.timezone)))
-    # Записи и дела появятся на этапах 7 и 10.
+def archive_pet(
+    pet_id: int, owner: OwnerUser, service: PetServiceDep, now: BookingNow
+) -> PetArchived:
+    try:
+        pet, cancelled, deleted = service.archive(owner.id, pet_id, now)
+    except PetNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Питомец не найден") from None
     return PetArchived(
-        pet=PetOut.model_validate(pet), cancelled_appointments=0, deleted_reminders=0
+        pet=PetOut.model_validate(pet), cancelled_appointments=cancelled, deleted_reminders=deleted
     )
 
 
@@ -263,3 +268,17 @@ def delete_vaccination(pet_id: int, id: int, owner: OwnerUser, db: DbSession) ->
     row = _editable_vaccination(vaccinations, pet_id, id)
     vaccinations.delete(row)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{pet_id}/appointments", responses=error_responses(401, 403, 404))
+def list_pet_appointments(
+    pet_id: int,
+    owner: OwnerUser,
+    service: AppointmentServiceDep,
+    status: AppointmentStatus | None = None,
+) -> list[AppointmentOut]:
+    try:
+        rows = service.list_for_pet(pet_id, owner.id, status)
+    except AppointmentNotFoundError:
+        raise HTTPException(404, "Питомец не найден") from None
+    return [AppointmentOut.model_validate(row, from_attributes=True) for row in rows]

@@ -507,6 +507,91 @@ export interface paths {
         patch: operations["update_vaccination_api_pets__pet_id__vaccinations__id__patch"];
         trace?: never;
     };
+    "/pets/{pet_id}/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Pet Appointments */
+        get: operations["list_pet_appointments_api_pets__pet_id__appointments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinics/{clinic_id}/vets/{vet_id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Free Slots */
+        get: operations["list_free_slots_api_clinics__clinic_id__vets__vet_id__slots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Appointment */
+        post: operations["create_appointment_api_appointments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Appointment */
+        get: operations["get_appointment_api_appointments__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Appointment */
+        post: operations["cancel_appointment_api_appointments__id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -539,6 +624,100 @@ export interface components {
              */
             future_appointments_count: number;
         };
+        /** AppointmentCreate */
+        AppointmentCreate: {
+            /** Pet Id */
+            pet_id: number;
+            /** Vet Id */
+            vet_id: number;
+            /**
+             * Slot Start
+             * Format: date-time
+             */
+            slot_start: string;
+            reason: components["schemas"]["AppointmentReason"];
+            /** Reason Comment */
+            reason_comment?: string | null;
+        };
+        /** AppointmentOut */
+        AppointmentOut: {
+            /** Id */
+            id: number;
+            pet: components["schemas"]["AppointmentPetRef"];
+            clinic: components["schemas"]["ClinicRef"];
+            vet: components["schemas"]["AppointmentVetRef"];
+            /**
+             * Slot Start
+             * Format: date-time
+             */
+            slot_start: string;
+            /**
+             * Slot End
+             * Format: date-time
+             */
+            slot_end: string;
+            reason: components["schemas"]["AppointmentReason"];
+            /** Reason Comment */
+            reason_comment: string | null;
+            status: components["schemas"]["AppointmentStatus"];
+            cancelled_by: components["schemas"]["CancelledBy"] | null;
+            /** Clinic Comment */
+            clinic_comment: string | null;
+            outcome: components["schemas"]["AppointmentOutcomeOut"] | null;
+        };
+        /** AppointmentOutcomeOut */
+        AppointmentOutcomeOut: {
+            /** Conclusion */
+            conclusion: string;
+            /** Recommendations */
+            recommendations: string | null;
+            /**
+             * Care Status
+             * @enum {string}
+             */
+            care_status: "routine" | "attention" | "treatment" | "recovery" | "prevention";
+            /**
+             * Completed At
+             * Format: date-time
+             */
+            completed_at: string;
+            /** Prescriptions */
+            prescriptions: components["schemas"]["PrescriptionOut"][];
+            /** Vaccinations */
+            vaccinations: components["schemas"]["VaccinationOut"][];
+        };
+        /** AppointmentPetRef */
+        AppointmentPetRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * AppointmentReason
+         * @description Причина обращения — справочник (БП §5).
+         * @enum {string}
+         */
+        AppointmentReason: "checkup" | "vaccination" | "illness" | "follow_up" | "other";
+        /**
+         * AppointmentStatus
+         * @description Заявка → Подтверждена → Завершена; из первых двух — Отменена (БП §5).
+         * @enum {string}
+         */
+        AppointmentStatus: "requested" | "confirmed" | "completed" | "cancelled";
+        /** AppointmentVetRef */
+        AppointmentVetRef: {
+            /** Id */
+            id: number;
+            /** Full Name */
+            full_name: string;
+        };
+        /**
+         * CancelledBy
+         * @description Кто отменил запись; system — при архивировании питомца (Р-51).
+         * @enum {string}
+         */
+        CancelledBy: "owner" | "clinic" | "system";
         /** ChangePasswordIn */
         ChangePasswordIn: {
             /** Current Password */
@@ -671,6 +850,11 @@ export interface components {
          * @enum {string}
          */
         DataSource: "owner" | "clinic";
+        /** ErrorResponse */
+        ErrorResponse: {
+            /** Detail */
+            detail: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -808,6 +992,24 @@ export interface components {
             /** Sex */
             sex?: components["schemas"]["PetSex"];
         };
+        /** PrescriptionOut */
+        PrescriptionOut: {
+            /** Id */
+            id: number;
+            /** Drug */
+            drug: string;
+            /** Dosage */
+            dosage: string;
+            /** Times */
+            times: string[];
+            /** Duration Days */
+            duration_days: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+        };
         /** RecoverIn */
         RecoverIn: {
             /** Email */
@@ -854,6 +1056,19 @@ export interface components {
             user: components["schemas"]["UserOut"];
             /** Recovery Code */
             recovery_code: string;
+        };
+        /** SlotOut */
+        SlotOut: {
+            /**
+             * Slot Start
+             * Format: date-time
+             */
+            slot_start: string;
+            /**
+             * Slot End
+             * Format: date-time
+             */
+            slot_end: string;
         };
         /**
          * TokenOut
@@ -2231,6 +2446,312 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VaccinationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pet_appointments_api_pets__pet_id__appointments_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AppointmentStatus"] | null;
+            };
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_free_slots_api_clinics__clinic_id__vets__vet_id__slots_get: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                clinic_id: number;
+                vet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_appointment_api_appointments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_appointment_api_appointments__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_appointment_api_appointments__id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Validation Error */

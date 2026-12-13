@@ -70,7 +70,7 @@ export interface components {
     VaccinationCreate: Generated['VaccinationCreate']
     VaccinationUpdate: Generated['VaccinationUpdate']
     /** Слот врача — 30 минут, время со смещением +03:00. */
-    Slot: { slot_start: string; slot_end: string }
+    Slot: Generated['SlotOut']
     PetRef: { id: number; name: string }
     VetRef: { id: number; full_name: string }
     Prescription: {
@@ -92,29 +92,8 @@ export interface components {
       prescriptions: components['schemas']['Prescription'][]
       vaccinations: components['schemas']['Vaccination'][]
     }
-    Appointment: {
-      id: number
-      pet: components['schemas']['PetRef']
-      clinic: components['schemas']['ClinicRef']
-      vet: components['schemas']['VetRef']
-      slot_start: string
-      slot_end: string
-      reason: components['schemas']['AppointmentReason']
-      reason_comment: string | null
-      status: components['schemas']['AppointmentStatus']
-      cancelled_by: components['schemas']['CancelledBy'] | null
-      /** Комментарий клиники владельцу, например причина отмены. */
-      clinic_comment: string | null
-      outcome: components['schemas']['AppointmentOutcome'] | null
-    }
-    /** Клиника — по врачу, поэтому clinic_id не передаётся (Р-50). */
-    AppointmentCreate: {
-      pet_id: number
-      vet_id: number
-      slot_start: string
-      reason: components['schemas']['AppointmentReason']
-      reason_comment?: string | null
-    }
+    Appointment: Generated['AppointmentOut']
+    AppointmentCreate: Generated['AppointmentCreate']
     /** Тип элемента ленты истории; в один день элементы идут в этом порядке: приём, курс, прививка, наблюдение (Р-66). */
     TimelineItemType: 'appointment' | 'prescription' | 'vaccination' | 'observation'
     /**
@@ -302,80 +281,6 @@ interface ManualPaths {
         401: Json<Schemas['Error']>
         403: Json<Schemas['Error']>
         404: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/clinics/{clinic_id}/vets/{vet_id}/slots': {
-    parameters: { query: { date: string }; header?: never; path: { clinic_id: number; vet_id: number }; cookie?: never }
-    get: {
-      parameters: { query: { date: string }; header?: never; path: { clinic_id: number; vet_id: number }; cookie?: never }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Slot'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/appointments': {
-    parameters: NoParams
-    post: {
-      parameters: NoParams
-      requestBody: Body<Schemas['AppointmentCreate']>
-      responses: {
-        201: Json<Schemas['Appointment']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
-      }
-    }
-  }
-  '/appointments/{id}': {
-    parameters: AppointmentPath
-    get: {
-      parameters: AppointmentPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Appointment']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/appointments/{id}/cancel': {
-    parameters: AppointmentPath
-    post: {
-      parameters: AppointmentPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Appointment']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        409: Json<Schemas['Error']>
-      }
-    }
-  }
-  '/pets/{pet_id}/appointments': {
-    parameters: PetPath
-    get: {
-      parameters: {
-        query?: { status?: Schemas['AppointmentStatus'] }
-        header?: never
-        path: { pet_id: number }
-        cookie?: never
-      }
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Appointment'][]>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-        422: Json<Schemas['HTTPValidationError']>
       }
     }
   }
