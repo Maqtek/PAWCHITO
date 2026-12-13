@@ -59,8 +59,10 @@ class Reminder(IdMixin, CreatedAtMixin, Base):
     # питомцев не удаляют, но если удалят — дела уйдут вместе с ним
     pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"))
     source: Mapped[ReminderSource] = mapped_column(reminder_source)
-    # рецепт курса; внешний ключ на prescriptions добавит миграция этапа 9 (итог приёма)
-    prescription_id: Mapped[int | None] = mapped_column(BigInteger)
+    # рецепт курса (внешний ключ добавлен миграцией 0010 вместе с таблицей prescriptions)
+    prescription_id: Mapped[int | None] = mapped_column(
+        ForeignKey("prescriptions.id", ondelete="RESTRICT")
+    )
     title: Mapped[str]
     category: Mapped[EventCategory] = mapped_column(
         event_category, server_default=EventCategory.routine.value
