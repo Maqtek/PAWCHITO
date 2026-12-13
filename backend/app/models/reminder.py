@@ -35,7 +35,11 @@ if TYPE_CHECKING:
 class Reminder(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "reminders"
     __table_args__ = (
-        CheckConstraint("char_length(title) BETWEEN 1 AND 100", name="title_length"),
+        CheckConstraint(
+            "char_length(title) BETWEEN 1 AND CASE WHEN source = 'prescription' "
+            "THEN 202 ELSE 100 END",
+            name="title_length",
+        ),
         # дело курса ссылается на рецепт, своё дело — нет
         CheckConstraint("(source = 'prescription') = (prescription_id IS NOT NULL)", name="source"),
         # повтор — только у своих дел, от 1 до 365 дней (у дела курса повтора нет, Р-63)

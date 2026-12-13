@@ -2716,6 +2716,103 @@
         }
       }
     },
+    "/clinic/appointments/{id}/outcome": {
+      "post": {
+        "tags": [
+          "clinic-appointments"
+        ],
+        "summary": "Complete Clinic Appointment",
+        "operationId": "complete_clinic_appointment_api_clinic_appointments__id__outcome_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutcomeResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/clinic/pets/{pet_id}": {
       "get": {
         "tags": [
@@ -3470,6 +3567,18 @@
         ],
         "title": "CancelledBy",
         "description": "Кто отменил запись; system — при архивировании питомца (Р-51)."
+      },
+      "CareStatus": {
+        "type": "string",
+        "enum": [
+          "routine",
+          "attention",
+          "treatment",
+          "recovery",
+          "prevention"
+        ],
+        "title": "CareStatus",
+        "description": "Статус ухода — клиника выбирает в каждом итоге приёма (БП §6.3)."
       },
       "ChangePasswordIn": {
         "properties": {
@@ -4270,6 +4379,114 @@
         "type": "object",
         "title": "ObservationUpdate"
       },
+      "OutcomeCreate": {
+        "properties": {
+          "conclusion": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Conclusion"
+          },
+          "recommendations": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendations"
+          },
+          "care_status": {
+            "$ref": "#/components/schemas/CareStatus"
+          },
+          "prescriptions": {
+            "items": {
+              "$ref": "#/components/schemas/PrescriptionCreate"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Prescriptions"
+          },
+          "vaccinations": {
+            "items": {
+              "$ref": "#/components/schemas/OutcomeVaccinationCreate"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Vaccinations"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionCreate"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Conditions"
+          },
+          "pet_update": {
+            "$ref": "#/components/schemas/PetUpdateByClinic"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conclusion",
+          "care_status"
+        ],
+        "title": "OutcomeCreate"
+      },
+      "OutcomeResult": {
+        "properties": {
+          "appointment": {
+            "$ref": "#/components/schemas/AppointmentOut"
+          },
+          "created_reminders": {
+            "type": "integer",
+            "title": "Created Reminders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "appointment",
+          "created_reminders"
+        ],
+        "title": "OutcomeResult"
+      },
+      "OutcomeVaccinationCreate": {
+        "properties": {
+          "next_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Date"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "date"
+        ],
+        "title": "OutcomeVaccinationCreate"
+      },
       "PetArchived": {
         "properties": {
           "pet": {
@@ -4523,6 +4740,89 @@
         },
         "type": "object",
         "title": "PetUpdate"
+      },
+      "PetUpdateByClinic": {
+        "properties": {
+          "breed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Breed"
+          },
+          "birth_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "weight": {
+            "type": "number",
+            "maximum": 200.0,
+            "minimum": 0.1,
+            "title": "Weight"
+          },
+          "sex": {
+            "$ref": "#/components/schemas/PetSex"
+          }
+        },
+        "type": "object",
+        "title": "PetUpdateByClinic"
+      },
+      "PrescriptionCreate": {
+        "properties": {
+          "drug": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Drug"
+          },
+          "dosage": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Dosage"
+          },
+          "times": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Times"
+          },
+          "duration_days": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Duration Days"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drug",
+          "dosage",
+          "times",
+          "duration_days"
+        ],
+        "title": "PrescriptionCreate"
       },
       "PrescriptionOut": {
         "properties": {

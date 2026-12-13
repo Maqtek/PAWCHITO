@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.appointment import Appointment
-from app.models.enums import AppointmentStatus, NotificationType
+from app.models.enums import AppointmentStatus, CareStatus, NotificationType
 from app.repositories.notification import NotificationRepository
 
 _MONTHS = (
@@ -85,3 +85,33 @@ def notify_owner_clinic_unavailable(db: Session, row: Appointment) -> None:
         f"{row.pet.name}, {when}",
         link=f"/appointments/{row.id}",
     )
+
+
+def notify_outcome(
+    db: Session, row: Appointment, care_status: CareStatus, reminders: int, changes: list[str]
+) -> None:
+    labels = {
+        CareStatus.routine: "в норме",
+        CareStatus.attention: "требует внимания",
+        CareStatus.treatment: "на лечении",
+        CareStatus.recovery: "восстанавливается",
+        CareStatus.prevention: "на профилактике",
+    }
+    text = f"Внесён итог приёма: {row.pet.name} — {labels[care_status]}"
+    if reminders:
+        text += f". Дел курса: {reminders}"
+    notifications = NotificationRepository(db)
+    notifications.create(
+        user_id=row.pet.owner_id,
+        type=NotificationType.outcome_added,
+        text=text,
+        link=f"/appointments/{row.id}",
+    )
+    if changes:
+        notifications.create(
+            user_id=row.pet.owner_id,
+            type=NotificationType.pet_updated_by_clinic,
+            text=f"Клиника «{row.clinic.name}» обновила данные питомца {row.pet.name}: "
+            f"{', '.join(changes)}",
+            link="/pets",
+        )

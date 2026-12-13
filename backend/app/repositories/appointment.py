@@ -22,6 +22,7 @@ class AppointmentRepository(BaseRepository[Appointment]):
         """Запись, только если её питомец этого владельца (иначе API отдаёт 404)."""
         stmt = (
             select(Appointment)
+            .options(selectinload(Appointment.prescriptions))
             .join(Pet, Pet.id == Appointment.pet_id)
             .where(Appointment.id == appointment_id, Pet.owner_id == owner_id)
         )
@@ -49,7 +50,11 @@ class AppointmentRepository(BaseRepository[Appointment]):
         awaiting_outcome: bool,
         requires_decision: bool,
     ) -> Sequence[Appointment]:
-        stmt = select(Appointment).where(Appointment.clinic_id == clinic_id)
+        stmt = (
+            select(Appointment)
+            .where(Appointment.clinic_id == clinic_id)
+            .options(selectinload(Appointment.prescriptions))
+        )
         if status is not None:
             stmt = stmt.where(Appointment.status == status)
         if starts_at is not None:
@@ -78,13 +83,16 @@ class AppointmentRepository(BaseRepository[Appointment]):
         clinic_id: int | None = None,
     ) -> Sequence[Appointment]:
         """История приёмов питомца от поздних к ранним (Р-51, Р-54)."""
-        stmt = select(Appointment).where(Appointment.pet_id == pet_id)
+        stmt = (
+            select(Appointment)
+            .where(Appointment.pet_id == pet_id)
+            .options(selectinload(Appointment.prescriptions))
+        )
         if clinic_id is not None:
             stmt = stmt.where(Appointment.clinic_id == clinic_id).options(
                 joinedload(Appointment.pet),
                 joinedload(Appointment.clinic),
                 joinedload(Appointment.vet),
-                selectinload(Appointment.prescriptions),
             )
         if status is not None:
             stmt = stmt.where(Appointment.status == status)
