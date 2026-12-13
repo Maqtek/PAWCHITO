@@ -14,6 +14,7 @@ from app.routers.clinic_appointments import router as clinic_appointments_router
 from app.routers.clinic_pets import router as clinic_pets_router
 from app.routers.errors import too_many_attempts_handler
 from app.routers.health import router as health_router
+from app.routers.media import router as media_router
 from app.routers.notifications import router as notifications_router
 from app.routers.pets import router as pets_router
 from app.routers.slots import router as slots_router
@@ -39,6 +40,7 @@ app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(TooManyAttemptsError, too_many_attempts_handler)
 
 app.include_router(health_router)
+app.include_router(media_router)
 app.include_router(auth_router, prefix=API_PREFIX)
 app.include_router(users_router, prefix=API_PREFIX)
 app.include_router(admin_router, prefix=API_PREFIX)

@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import BinaryIO
 
 from sqlalchemy.orm import Session
 
@@ -13,13 +14,14 @@ from app.repositories.health import (
 )
 from app.repositories.pet import PetRepository
 from app.repositories.reminder import ReminderRepository
-from app.schemas.clinic_pet import ClinicPetCard, ClinicPetUpdate, WeightCreate
+from app.schemas.clinic_pet import ClinicPetCard, ClinicPetUpdate, PetPhoto, WeightCreate
 from app.schemas.condition import ConditionCreate, ConditionOut
 from app.schemas.observation import ObservationOut
 from app.schemas.pet import PetOut
 from app.schemas.vaccination import VaccinationOut
 from app.services.appointment_views import appointment_outputs
 from app.services.booking_notifications import notify_clinic, notify_pet_updated
+from app.services.pet_photos import store_pet_photo
 
 
 class PetNotFoundError(Exception):
@@ -93,6 +95,13 @@ class PetService:
         )
         self._notify_clinic_update(pet, clinic_id, ["особенности здоровья"])
         return ConditionOut.model_validate(row)
+
+    def update_photo_for_clinic(self, pet_id: int, clinic_id: int, file: BinaryIO) -> PetPhoto:
+        pet = self._get_editable_by_clinic(pet_id, clinic_id)
+        filename = store_pet_photo(self.db, pet.photo_file, file)
+        self.pets.update(pet, photo_file=filename)
+        self._notify_clinic_update(pet, clinic_id, ["фото"])
+        return PetPhoto(photo_url=f"/media/{filename}")
 
     def get_clinic_card(self, pet_id: int, clinic_id: int) -> ClinicPetCard:
         pet = self._get_for_clinic(pet_id, clinic_id)
