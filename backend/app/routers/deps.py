@@ -24,6 +24,7 @@ from app.services.clinics import ClinicService
 from app.services.outcome import OutcomeService
 from app.services.pets import PetService
 from app.services.rate_limit import AttemptLimiter
+from app.services.reminders import ReminderService
 from app.services.users import UserService
 
 DbSession = Annotated[Session, Depends(get_db, scope="function")]
@@ -194,3 +195,10 @@ def get_outcome_service(db: DbSession) -> OutcomeService:
 
 
 OutcomeServiceDep = Annotated[OutcomeService, Depends(get_outcome_service)]
+
+
+def get_reminder_service(db: DbSession) -> ReminderService:
+    return ReminderService(db)
+
+
+ReminderServiceDep = Annotated[ReminderService, Depends(get_reminder_service)]

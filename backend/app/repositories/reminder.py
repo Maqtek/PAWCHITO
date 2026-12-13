@@ -61,7 +61,7 @@ class ReminderRepository(BaseRepository[Reminder]):
             stmt = stmt.where(Reminder.pet_id == pet_id)
         if date_from is not None:
             stmt = stmt.where(Reminder.due_at >= _start_of_day(date_from))
-        if date_to is not None:
+        if date_to is not None and date_to < date.max:
             stmt = stmt.where(Reminder.due_at < _start_of_day(date_to + timedelta(days=1)))
         if status is not None:
             stmt = stmt.where(Reminder.status == status)
@@ -81,6 +81,17 @@ class ReminderRepository(BaseRepository[Reminder]):
         if for_update:
             stmt = stmt.with_for_update(of=Reminder)
         return self.session.scalars(stmt).one_or_none()
+
+    def delete_future_in_series(self, row: Reminder) -> None:
+        if row.series_id is not None:
+            self.session.execute(
+                delete(Reminder).where(
+                    Reminder.pet_id == row.pet_id,
+                    Reminder.series_id == row.series_id,
+                    Reminder.status == ReminderStatus.pending,
+                    Reminder.due_at > row.due_at,
+                )
+            )
 
     def delete_pending_for_pet(self, pet_id: int) -> int:
         """Архивирование питомца удаляет его запланированные дела — свои и курса (Р-02).
