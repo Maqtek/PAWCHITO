@@ -4,13 +4,13 @@
 Даты считаются по Москве — как и всё расписание сервиса.
 
 Revision ID: 0011
-Revises: 0010
+Revises: 0011_course_titles
 """
 
 from alembic import op
 
 revision = "0011"
-down_revision = "0010"
+down_revision = "0011_course_titles"
 branch_labels = None
 depends_on = None
 
