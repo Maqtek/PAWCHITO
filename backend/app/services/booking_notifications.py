@@ -74,3 +74,14 @@ def notify_owner(db: Session, row: Appointment) -> None:
     NotificationRepository(db).create(
         user_id=row.pet.owner_id, type=event, text=text, link=f"/appointments/{row.id}"
     )
+
+
+def notify_owner_clinic_unavailable(db: Session, row: Appointment) -> None:
+    when = _format_slot(row.slot_start.astimezone(ZoneInfo(settings.timezone)))
+    NotificationRepository(db).create(
+        user_id=row.pet.owner_id,
+        type=NotificationType.appointment_cancelled_clinic_unavailable,
+        text=f"Запись отменена — клиника «{row.clinic.name}» больше не принимает: "
+        f"{row.pet.name}, {when}",
+        link=f"/appointments/{row.id}",
+    )

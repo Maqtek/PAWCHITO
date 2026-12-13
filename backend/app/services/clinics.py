@@ -14,10 +14,12 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import generate_temporary_password, hash_password
 from app.models import Clinic, User, UserRole
+from app.repositories.appointment import AppointmentRepository
 from app.repositories.clinic import ClinicRepository
 from app.repositories.refresh_token import RefreshTokenRepository
 from app.repositories.user import UserRepository
 from app.services.auth import AuthService
+from app.services.booking_notifications import notify_owner_clinic_unavailable
 from app.services.rate_limit import AttemptLimiter
 
 
@@ -40,6 +42,7 @@ class ClinicAccountNotFoundError(Exception):
 class ClinicService:
     def __init__(self, session: Session, limiter: AttemptLimiter) -> None:
         self.clinics = ClinicRepository(session)
+        self.appointments = AppointmentRepository(session)
         self.users = UserRepository(session)
         self.refresh_tokens = RefreshTokenRepository(session)
         self.limiter = limiter
@@ -49,8 +52,10 @@ class ClinicService:
         """Все клиники, включая скрытые."""
         return self.clinics.list_all()
 
-    def get(self, clinic_id: int) -> Clinic:
-        clinic = self.clinics.get(clinic_id)
+    def get(self, clinic_id: int, *, for_update: bool = False) -> Clinic:
+        clinic = (
+            self.clinics.get_for_update(clinic_id) if for_update else self.clinics.get(clinic_id)
+        )
         if clinic is None:
             raise ClinicNotFoundError
         return clinic
@@ -69,27 +74,36 @@ class ClinicService:
             raise ClinicHoursError
         return self.clinics.update(clinic, **changes) if changes else clinic
 
+    def future_appointment_counts(self, clinic_id: int | None = None) -> dict[int, int]:
+        now = datetime.now(ZoneInfo(settings.timezone))
+        return self.appointments.future_active_counts(now, clinic_id)
+
     def archive(self, clinic_id: int) -> tuple[Clinic, int]:
         """Скрыть клинику. Возвращает клинику и число отменённых записей.
 
         Аккаунт клиники блокируется, его сессии завершаются (Р-36). Повторно — без изменений.
-        Будущие записи и уведомления владельцам появятся на этапе 7: пока отменять нечего.
+        Будущие активные записи отменяются, владельцы получают уведомления.
         """
-        clinic = self.get(clinic_id)
+        # Создание записи берёт FOR SHARE на ту же клинику (VetRepository.get_for_booking).
+        clinic = self.get(clinic_id, for_update=True)
         if clinic.is_archived:
             return clinic, 0
-        clinic.archived_at = datetime.now(ZoneInfo(settings.timezone))
+        now = datetime.now(ZoneInfo(settings.timezone))
+        clinic.archived_at = now
+        cancelled = self.appointments.cancel_active_for_clinic(clinic.id, now)
+        for row in cancelled:
+            notify_owner_clinic_unavailable(self.clinics.session, row)
         if clinic.account is not None:
             clinic.account.is_active = False
             self.refresh_tokens.delete_all_for_user(clinic.account.id)
         self.clinics.session.flush()
-        return clinic, 0
+        return clinic, len(cancelled)
 
     def restore(self, clinic_id: int) -> Clinic:
         """Вернуть клинику: аккаунт разблокирован, отменённые записи не возвращаются.
         Возврат нескрытой клиники — без изменений (Р-36).
         """
-        clinic = self.get(clinic_id)
+        clinic = self.get(clinic_id, for_update=True)
         if not clinic.is_archived:
             return clinic
         clinic.archived_at = None
@@ -105,7 +119,7 @@ class ClinicService:
         У скрытой клиники аккаунт сразу заблокирован (Р-36). full_name не заполняется:
         имя в ответах — название клиники (Р-35).
         """
-        clinic = self.get(clinic_id)
+        clinic = self.get(clinic_id, for_update=True)
         if clinic.user_id is not None:
             raise ClinicAccountConflictError
         temporary_password = generate_temporary_password()

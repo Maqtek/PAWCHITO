@@ -74,7 +74,6 @@ class AdminClinicOut(BaseModel):
     work_days: list[int]
     archived_at: datetime | None
     account: ClinicAccountOut | None
-    # Будущие записи появятся на этапе 7; до тех пор — 0 (поле есть в модели AdminClinic)
     future_appointments_count: int = 0
 
 
