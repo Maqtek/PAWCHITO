@@ -7,6 +7,7 @@
 from fastapi import APIRouter, HTTPException, status
 from fastapi.exceptions import RequestValidationError
 
+from app.models import Clinic
 from app.routers.deps import AdminUser, ClinicServiceDep
 from app.schemas.clinic import (
     AdminClinicOut,
@@ -32,9 +33,17 @@ def _not_found() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, "Клиника не найдена")
 
 
+def _clinic_out(clinic: Clinic, counts: dict[int, int]) -> AdminClinicOut:
+    result = AdminClinicOut.model_validate(clinic)
+    result.future_appointments_count = counts.get(clinic.id, 0)
+    return result
+
+
 @router.get("")
 def list_clinics(_: AdminUser, service: ClinicServiceDep) -> list[AdminClinicOut]:
-    return [AdminClinicOut.model_validate(clinic) for clinic in service.list_all()]
+    clinics = service.list_all()
+    counts = service.future_appointment_counts()
+    return [_clinic_out(clinic, counts) for clinic in clinics]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -45,7 +54,8 @@ def create_clinic(data: ClinicIn, _: AdminUser, service: ClinicServiceDep) -> Ad
 @router.get("/{clinic_id}")
 def get_clinic(clinic_id: int, _: AdminUser, service: ClinicServiceDep) -> AdminClinicOut:
     try:
-        return AdminClinicOut.model_validate(service.get(clinic_id))
+        clinic = service.get(clinic_id)
+        return _clinic_out(clinic, service.future_appointment_counts(clinic_id))
     except ClinicNotFoundError:
         raise _not_found() from None
 
@@ -69,7 +79,7 @@ def update_clinic(
                 }
             ]
         ) from None
-    return AdminClinicOut.model_validate(clinic)
+    return _clinic_out(clinic, service.future_appointment_counts(clinic_id))
 
 
 @router.post("/{clinic_id}/archive")
@@ -79,14 +89,16 @@ def archive_clinic(clinic_id: int, _: AdminUser, service: ClinicServiceDep) -> C
     except ClinicNotFoundError:
         raise _not_found() from None
     return ClinicArchivedOut(
-        clinic=AdminClinicOut.model_validate(clinic), cancelled_appointments=cancelled
+        clinic=_clinic_out(clinic, service.future_appointment_counts(clinic_id)),
+        cancelled_appointments=cancelled,
     )
 
 
 @router.post("/{clinic_id}/restore")
 def restore_clinic(clinic_id: int, _: AdminUser, service: ClinicServiceDep) -> AdminClinicOut:
     try:
-        return AdminClinicOut.model_validate(service.restore(clinic_id))
+        clinic = service.restore(clinic_id)
+        return _clinic_out(clinic, service.future_appointment_counts(clinic_id))
     except ClinicNotFoundError:
         raise _not_found() from None
 

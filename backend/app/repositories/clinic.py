@@ -11,6 +11,9 @@ from app.repositories.base import BaseRepository
 class ClinicRepository(BaseRepository[Clinic]):
     model = Clinic
 
+    def get_for_update(self, clinic_id: int) -> Clinic | None:
+        return self.session.get(Clinic, clinic_id, populate_existing=True, with_for_update=True)
+
     def list_active(self) -> Sequence[Clinic]:
         """Клиники для записи: скрытые не показываются."""
         stmt = select(Clinic).where(Clinic.archived_at.is_(None)).order_by(Clinic.name, Clinic.id)

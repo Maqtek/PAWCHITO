@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.models.appointment import ACTIVE_STATUSES, Appointment
@@ -101,19 +101,30 @@ class AppointmentRepository(BaseRepository[Appointment]):
         )
         return set(self.session.scalars(stmt).all())
 
-    def cancel_active_for_pet(self, pet_id: int, at: datetime) -> list[Appointment]:
-        """Архивирование питомца отменяет его заявки и подтверждённые записи (Р-02, Р-51).
+    def future_active_counts(self, at: datetime, clinic_id: int | None = None) -> dict[int, int]:
+        stmt = (
+            select(Appointment.clinic_id, func.count())
+            .where(Appointment.status.in_(ACTIVE_STATUSES), Appointment.slot_start > at)
+            .group_by(Appointment.clinic_id)
+        )
+        if clinic_id is not None:
+            stmt = stmt.where(Appointment.clinic_id == clinic_id)
+        return {key: count for key, count in self.session.execute(stmt)}
 
-        Возвращает отменённые записи: по ним сервис уведомит клиники,
-        их число — cancelled_appointments в ответе.
-        """
+    def cancel_active_for_pet(self, pet_id: int, at: datetime) -> list[Appointment]:
+        """Отменить будущие заявки и подтверждённые записи питомца (Р-02, Р-51)."""
+        return self._cancel_future_active(Appointment.pet_id == pet_id, at)
+
+    def cancel_active_for_clinic(self, clinic_id: int, at: datetime) -> list[Appointment]:
+        """Отменить будущие заявки и подтверждённые записи скрытой клиники (BR-10.5)."""
+        return self._cancel_future_active(Appointment.clinic_id == clinic_id, at)
+
+    def _cancel_future_active(self, scope: ColumnElement[bool], at: datetime) -> list[Appointment]:
         stmt = (
             select(Appointment)
-            .where(
-                Appointment.pet_id == pet_id,
-                Appointment.status.in_(ACTIVE_STATUSES),
-                Appointment.slot_start > at,
-            )
+            .where(scope, Appointment.status.in_(ACTIVE_STATUSES), Appointment.slot_start > at)
+            # Скрытие клиники и архивация питомца могут отменять одни и те же записи.
+            .order_by(Appointment.id)
             .with_for_update()
         )
         cancelled = list(self.session.scalars(stmt).all())
