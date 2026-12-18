@@ -81,8 +81,8 @@ function CreateAccountForm({ clinicId, onIssued, onBusyChange, onCancel }: Passw
     onSubmit: async ({ email }) => {
       // Перечитываем и после ошибки: при 409 аккаунт уже есть, после таймаута он мог создаться.
       const result = await unwrap(
-        api.POST('/admin/clinics/{id}/account', {
-          params: { path: { id: clinicId } },
+        api.POST('/admin/clinics/{clinic_id}/account', {
+          params: { path: { clinic_id: clinicId } },
           body: { email: email.trim() },
         }),
       ).finally(() => refetchClinic(queryClient, clinicId))
@@ -117,8 +117,8 @@ function ResetPasswordForm({ clinicId, onIssued, onBusyChange, onCancel }: Passw
   async function reset() {
     // Перечитываем и после ошибки: карточка покажет, что с аккаунтом на самом деле (например, 404 — его нет).
     const result = await unwrap(
-      api.POST('/admin/clinics/{id}/account/reset-password', {
-        params: { path: { id: clinicId } },
+      api.POST('/admin/clinics/{clinic_id}/account/reset-password', {
+        params: { path: { clinic_id: clinicId } },
       }),
     ).finally(() => refetchClinic(queryClient, clinicId))
     onIssued(result.temporary_password)

@@ -114,12 +114,13 @@ export const adminHandlers = [
         closes_at: closesError(body.opens_at ?? clinic.opens_at, body.closes_at ?? clinic.closes_at),
       })
       if (order) return order
-      if (body.name !== undefined) clinic.name = body.name.trim()
-      if (body.address !== undefined) clinic.address = body.address.trim()
-      if (body.phone !== undefined) clinic.phone = body.phone
-      if (body.opens_at !== undefined) clinic.opens_at = body.opens_at
-      if (body.closes_at !== undefined) clinic.closes_at = body.closes_at
-      if (body.work_days !== undefined) clinic.work_days = sortedDays(body.work_days)
+      // null не пройдёт проверку выше: бэкенд отвечает 422, как и мок.
+      if (body.name != null) clinic.name = body.name.trim()
+      if (body.address != null) clinic.address = body.address.trim()
+      if (body.phone != null) clinic.phone = body.phone
+      if (body.opens_at != null) clinic.opens_at = body.opens_at
+      if (body.closes_at != null) clinic.closes_at = body.closes_at
+      if (body.work_days != null) clinic.work_days = sortedDays(body.work_days)
       return HttpResponse.json(toAdminClinic(state, clinic))
     })
   }),

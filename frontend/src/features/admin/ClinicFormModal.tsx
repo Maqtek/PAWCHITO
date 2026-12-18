@@ -101,7 +101,7 @@ function ClinicForm({ clinic, onSaved, onCancel, onBusyChange }: ClinicFormProps
       }
       const request =
         baseline && update
-          ? unwrap(api.PATCH('/admin/clinics/{id}', { params: { path: { id: baseline.id } }, body: update }))
+          ? unwrap(api.PATCH('/admin/clinics/{clinic_id}', { params: { path: { clinic_id: baseline.id } }, body: update }))
           : unwrap(api.POST('/admin/clinics', { body: payload }))
       onSaved(await saveClinic(queryClient, request, baseline?.id))
     },
