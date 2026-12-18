@@ -78,8 +78,10 @@ describe('AdminClinicPage: данные', () => {
 
   it('старый ответ API без поля location — карта не отображается', async () => {
     const state = readServer()
-    const clinic = toAdminClinic(state, state.clinics[0])
-    delete clinic.location
+    const clinic = {
+  ...toAdminClinic(state, state.clinics[0]),
+  location: undefined,
+}
     server.use(http.get('*/api/admin/clinics/2', () => HttpResponse.json(clinic)))
     renderClinic(2)
     expect(await screen.findByText('Точка не задана')).toBeInTheDocument()
