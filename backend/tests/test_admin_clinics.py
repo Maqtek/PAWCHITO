@@ -151,14 +151,13 @@ class TestReadAndUpdate:
         assert response.status_code == 200
         assert response.json() == clinic
 
-    def test_patch_null_422(self, client: TestClient, admin: dict[str, str]) -> None:
+    @pytest.mark.parametrize(
+        "field", ["name", "address", "phone", "opens_at", "closes_at", "work_days"]
+    )
+    def test_patch_null_422(self, client: TestClient, admin: dict[str, str], field: str) -> None:
         clinic = _create(client, admin)
-        errors = _errors(
-            client.patch(
-                f"{URL}/{clinic['id']}", json={"name": None, "work_days": None}, headers=admin
-            )
-        )
-        assert set(errors) == {"name", "work_days"}
+        response = client.patch(f"{URL}/{clinic['id']}", json={field: None}, headers=admin)
+        assert set(_errors(response)) == {field}
 
     def test_patch_hours_checked_with_stored(
         self, client: TestClient, admin: dict[str, str]

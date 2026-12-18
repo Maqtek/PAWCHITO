@@ -132,9 +132,11 @@ def test_booking_catalog_filters_clinics_and_vets(
     )
     db.flush()
 
-    for url in ("/api/clinics", f"/api/clinics/{selected.id}/vets"):
+    card_url = f"/api/clinics/{selected.id}"
+    for url in ("/api/clinics", card_url, f"{card_url}/vets"):
         assert client.get(url).status_code == 401
         assert client.get(url, headers=auth_headers(clinic_user)).status_code == 403
+    assert client.get(card_url, headers=auth_headers(make_user(UserRole.admin))).status_code == 403
 
     clinics = client.get("/api/clinics", headers=owner).json()
     assert [row["id"] for row in clinics] == [empty.id, selected.id]
@@ -153,8 +155,14 @@ def test_booking_catalog_filters_clinics_and_vets(
     assert clinics[1]["location"] == {"lat": 55.751244, "lng": 37.618423}
     assert len(clinics[0]["opens_at"]) == len(clinics[0]["closes_at"]) == 5
 
+    for clinic in clinics:
+        card = client.get(f"/api/clinics/{clinic['id']}", headers=owner)
+        assert card.status_code == 200
+        assert card.json() == clinic
+
     vets = client.get(f"/api/clinics/{selected.id}/vets", headers=owner).json()
     assert [row["full_name"] for row in vets] == ["Иванов", "Яковлев"]
     assert client.get(f"/api/clinics/{empty.id}/vets", headers=owner).json() == []
     for clinic_id in (hidden.id, 999999):
+        assert client.get(f"/api/clinics/{clinic_id}", headers=owner).status_code == 404
         assert client.get(f"/api/clinics/{clinic_id}/vets", headers=owner).status_code == 404
