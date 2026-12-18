@@ -170,3 +170,26 @@ def test_calendar_compares_vaccine_names_with_unicode_case_rules(db: Session) ->
         {"a": "Заменённая", "b": "заменённая"},
     )
     assert same is True
+
+
+def test_latest_vaccination_due_ignores_case(db: Session, make_user: Callable[..., User]) -> None:
+    owner = make_user()
+    pet = Pet(owner=owner, name="Кот", species="cat")
+    other = Pet(owner=owner, name="Пёс", species="dog")
+    db.add_all([pet, other])
+    db.flush()
+
+    def vaccine(target: Pet, name: str, month: int) -> Vaccination:
+        return Vaccination(
+            pet_id=target.id, name=name, date=date(2026, month, 1), next_date=date(2027, month, 1)
+        )
+
+    latest = vaccine(pet, "бешенство", 2)
+    distinct = vaccine(pet, "Другая", 1)
+    db.add_all([vaccine(pet, "БЕШЕНСТВО", 1), latest, distinct, vaccine(other, "Бешенство", 3)])
+    db.flush()
+    ids = db.scalars(
+        text("SELECT id FROM calendar_events WHERE pet_id=:pet AND type='vaccination_due'"),
+        {"pet": pet.id},
+    )
+    assert set(ids) == {latest.id, distinct.id}

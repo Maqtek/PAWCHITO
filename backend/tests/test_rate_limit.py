@@ -1,7 +1,9 @@
 """Лимит неудачных попыток: 5 неудач — пауза 15 минут (БП §1, Р-31)."""
 
 from collections.abc import Callable
+from unittest.mock import patch
 
+import redis
 from fastapi.testclient import TestClient
 
 from app.models import User
@@ -87,3 +89,17 @@ def test_pause_ends(
         _login(client, "anna@example.com", "wrong-pass")
     limiter.client.delete("auth:lock:anna@example.com")  # как будто прошло 15 минут
     assert _login(client, "anna@example.com") == 200
+
+
+def test_login_during_redis_outage(
+    client: TestClient, limiter: AttemptLimiter, make_user: Callable[..., User]
+) -> None:
+    email = make_user().email
+    with (
+        patch.object(limiter.client, "execute_command", side_effect=redis.ConnectionError()),
+        patch.object(limiter.client, "pipeline", side_effect=redis.ConnectionError()),
+    ):
+        assert _login(client, email, "wrong-pass") == 401
+        assert _login(client, email) == 200
+    assert [_login(client, email, "wrong-pass") for _ in range(5)] == [401] * 5
+    assert _login(client, email) == 429

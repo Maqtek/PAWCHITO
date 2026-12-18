@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.main import app
-from app.models import Clinic, User, UserRole, Vet
+from app.models import Clinic, Pet, User, UserRole, Vet
 from app.models.appointment import Appointment
 from app.models.enums import AppointmentStatus, NotificationType
 from app.models.notification import Notification
@@ -110,7 +110,7 @@ def test_slots_booking_cancel_archive(
 
 
 def test_booking_catalog_filters_clinics_and_vets(
-    client: TestClient, db: Session, make_user: Callable[..., User]
+    client: TestClient, db: Session, make_user: Callable[..., User], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     owner = auth_headers(make_user())
     clinic_user = make_user(UserRole.clinic)
@@ -162,6 +162,14 @@ def test_booking_catalog_filters_clinics_and_vets(
 
     vets = client.get(f"/api/clinics/{selected.id}/vets", headers=owner).json()
     assert [row["full_name"] for row in vets] == ["Иванов", "Яковлев"]
+    foreign_slots = f"/api/clinics/{empty.id}/vets/{vets[0]['id']}/slots"
+    monkeypatch.setitem(app.dependency_overrides, get_booking_now, lambda: now)
+    assert (
+        client.get(
+            foreign_slots, headers=owner, params={"date": now.date().isoformat()}
+        ).status_code
+        == 404
+    )
     card_vets = client.get(f"{card_url}/vets", headers=owner, params={"include_on_vacation": True})
     assert card_vets.status_code == 200
     assert [(row["full_name"], row["on_vacation"]) for row in card_vets.json()] == [
@@ -215,3 +223,64 @@ def test_cannot_book_previously_available_vet(
     assert response.status_code == 422, response.text
     assert response.json()["detail"][0]["loc"] == ["body", "vet_id"]
     assert db.scalar(select(Appointment.id).where(Appointment.vet_id == vet.id)) is None
+
+
+@pytest.mark.parametrize(
+    ("slot", "state", "field"),
+    [
+        ("2026-12-09T09:30:00+03:00", "active", "slot_start"),
+        ("2026-12-09T10:00:00+03:00", "active", "slot_start"),
+        ("2026-12-09T10:15:00+03:00", "active", "slot_start"),
+        ("2026-12-10T08:30:00+03:00", "active", "slot_start"),
+        ("2026-12-10T20:00:00+03:00", "active", "slot_start"),
+        ("2026-12-10T19:30:00+03:00", "active", None),
+        ("2026-12-13T10:00:00+03:00", "active", "slot_start"),
+        ("2027-01-09T10:00:00+03:00", "active", "slot_start"),
+        ("2026-12-10T10:00:00", "active", "slot_start"),
+        ("2026-12-10T10:00:00+03:00", "hidden_clinic", "vet_id"),
+        ("2026-12-10T10:00:00+03:00", "archived_pet", "pet_id"),
+        ("2026-12-10T10:00:00+03:00", "missing_vet", "vet_id"),
+    ],
+)
+def test_direct_booking_limits(
+    client: TestClient,
+    db: Session,
+    make_user: Callable[..., User],
+    monkeypatch: pytest.MonkeyPatch,
+    slot: str,
+    state: str,
+    field: str | None,
+) -> None:
+    now = datetime(2026, 12, 9, 10, tzinfo=ZoneInfo("Europe/Moscow"))
+    monkeypatch.setitem(app.dependency_overrides, get_booking_now, lambda: now)
+    owner = make_user()
+    pet = Pet(
+        owner=owner,
+        name="Барсик",
+        species="cat",
+        archived_at=now if state == "archived_pet" else None,
+    )
+    clinic = Clinic(
+        **{**CLINIC, "opens_at": time(9), "closes_at": time(20)},
+        archived_at=now if state == "hidden_clinic" else None,
+    )
+    vet = Vet(clinic=clinic, full_name="Иванов")
+    db.add_all([pet, vet])
+    db.flush()
+    response = client.post(
+        "/api/appointments",
+        headers=auth_headers(owner),
+        json={
+            "pet_id": pet.id,
+            "vet_id": -1 if state == "missing_vet" else vet.id,
+            "slot_start": slot,
+            "reason": "checkup",
+        },
+    )
+    if field is None:
+        assert response.status_code == 201, response.text
+        assert response.json()["slot_start"] == slot
+    else:
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"][0]["loc"] == ["body", field]
+        assert db.scalar(select(Appointment.id)) is None
