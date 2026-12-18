@@ -56,16 +56,15 @@ def _unlink(path: Path) -> None:
 
 @event.listens_for(Session, "after_commit")
 def _remove_replaced_photo(db: Session) -> None:
-    replacement = db.info.pop(_CLEANUP_KEY, None)
-    if replacement is not None and replacement[1] is not None:
-        _unlink(replacement[1])
+    for _, old in db.info.pop(_CLEANUP_KEY, []):
+        if old is not None:
+            _unlink(old)
 
 
 @event.listens_for(Session, "after_rollback")
 def _remove_rolled_back_photo(db: Session) -> None:
-    replacement = db.info.pop(_CLEANUP_KEY, None)
-    if replacement is not None:
-        _unlink(replacement[0])
+    for path, _ in db.info.pop(_CLEANUP_KEY, []):
+        _unlink(path)
 
 
 def store_pet_photo(db: Session, previous: str | None, file: BinaryIO) -> str:
@@ -75,6 +74,6 @@ def store_pet_photo(db: Session, previous: str | None, file: BinaryIO) -> str:
     path = directory / f"{uuid4().hex}.webp"
     old = directory / previous if previous is not None and PHOTO_NAME.fullmatch(previous) else None
     with path.open("xb") as target:
-        db.info[_CLEANUP_KEY] = (path, old)
+        db.info.setdefault(_CLEANUP_KEY, []).append((path, old))
         target.write(data)
     return path.name
