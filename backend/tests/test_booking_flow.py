@@ -162,7 +162,56 @@ def test_booking_catalog_filters_clinics_and_vets(
 
     vets = client.get(f"/api/clinics/{selected.id}/vets", headers=owner).json()
     assert [row["full_name"] for row in vets] == ["Иванов", "Яковлев"]
+    card_vets = client.get(f"{card_url}/vets", headers=owner, params={"include_on_vacation": True})
+    assert card_vets.status_code == 200
+    assert [(row["full_name"], row["on_vacation"]) for row in card_vets.json()] == [
+        ("Иванов", False),
+        ("Петров", True),
+        ("Яковлев", False),
+    ]
     assert client.get(f"/api/clinics/{empty.id}/vets", headers=owner).json() == []
     for clinic_id in (hidden.id, 999999):
         assert client.get(f"/api/clinics/{clinic_id}", headers=owner).status_code == 404
         assert client.get(f"/api/clinics/{clinic_id}/vets", headers=owner).status_code == 404
+
+
+@pytest.mark.parametrize("unavailable", ["vacation", "archived"])
+def test_cannot_book_previously_available_vet(
+    client: TestClient,
+    db: Session,
+    make_user: Callable[..., User],
+    monkeypatch: pytest.MonkeyPatch,
+    unavailable: str,
+) -> None:
+    now = datetime(2026, 12, 9, 9, tzinfo=ZoneInfo("Europe/Moscow"))
+    monkeypatch.setitem(app.dependency_overrides, get_booking_now, lambda: now)
+    owner = auth_headers(make_user())
+    pet = client.post("/api/pets", headers=owner, json={"name": "Кот", "species": "cat"}).json()
+    clinic = Clinic(**{**CLINIC, "opens_at": time(9), "closes_at": time(20)})
+    vet = Vet(clinic=clinic, full_name="Петров")
+    db.add(vet)
+    db.flush()
+
+    # Владелец успел выбрать свободный слот до изменения статуса врача.
+    slots_url = f"/api/clinics/{vet.clinic_id}/vets/{vet.id}/slots"
+    params = {"date": now.date().isoformat()}
+    slots = client.get(slots_url, headers=owner, params=params)
+    assert slots.status_code == 200
+    body = {
+        "pet_id": pet["id"],
+        "vet_id": vet.id,
+        "slot_start": slots.json()[0]["slot_start"],
+        "reason": "checkup",
+    }
+
+    if unavailable == "vacation":
+        vet.on_vacation = True
+    else:
+        vet.archived_at = now
+    db.flush()
+
+    assert client.get(slots_url, headers=owner, params=params).status_code == 404
+    response = client.post("/api/appointments", headers=owner, json=body)
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "vet_id"]
+    assert db.scalar(select(Appointment.id).where(Appointment.vet_id == vet.id)) is None

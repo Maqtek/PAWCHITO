@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import generate_temporary_password, hash_password
-from app.models import Clinic, User, UserRole
+from app.models import Clinic, User, UserRole, Vet
 from app.repositories.appointment import AppointmentRepository
 from app.repositories.clinic import ClinicRepository
 from app.repositories.refresh_token import RefreshTokenRepository
 from app.repositories.user import UserRepository
+from app.repositories.vet import VetRepository
 from app.services.auth import AuthService
 from app.services.booking_notifications import notify_owner_clinic_unavailable
 from app.services.rate_limit import AttemptLimiter
@@ -42,6 +43,7 @@ class ClinicAccountNotFoundError(Exception):
 class ClinicService:
     def __init__(self, session: Session, limiter: AttemptLimiter) -> None:
         self.clinics = ClinicRepository(session)
+        self.vets = VetRepository(session)
         self.appointments = AppointmentRepository(session)
         self.users = UserRepository(session)
         self.refresh_tokens = RefreshTokenRepository(session)
@@ -66,6 +68,12 @@ class ClinicService:
         if clinic.is_archived:
             raise ClinicNotFoundError
         return clinic
+
+    def list_vets_for_owner(
+        self, clinic_id: int, *, include_on_vacation: bool = False
+    ) -> Sequence[Vet]:
+        self.get_active(clinic_id)
+        return self.vets.list_for_owner(clinic_id, include_on_vacation=include_on_vacation)
 
     def create(self, **fields: Any) -> Clinic:
         return self.clinics.create(**fields)

@@ -110,10 +110,10 @@ export const appointmentHandlers = [
     if (account instanceof Response) return account
     const clinic = activeClinic(state, params.clinicId)
     if (!clinic) return notFound('Клиника не найдена')
-    const isCard = request.headers.get('X-Mock-Clinic-Card') === '1'
+    const includeOnVacation = new URL(request.url).searchParams.get('include_on_vacation') === 'true'
     return HttpResponse.json(
       state.vets
-        .filter((vet) => vet.clinic_id === clinic.id && vet.archived_at === null && (isCard || !vet.on_vacation))
+        .filter((vet) => vet.clinic_id === clinic.id && vet.archived_at === null && (includeOnVacation || !vet.on_vacation))
         .sort((a, b) => collator.compare(a.full_name, b.full_name)),
     )
   }),

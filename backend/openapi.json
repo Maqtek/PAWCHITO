@@ -2324,6 +2324,16 @@
               "type": "integer",
               "title": "Clinic Id"
             }
+          },
+          {
+            "name": "include_on_vacation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include On Vacation"
+            }
           }
         ],
         "responses": {

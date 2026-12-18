@@ -3509,7 +3509,9 @@ export interface operations {
     };
     list_booking_vets_api_clinics__clinic_id__vets_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_on_vacation?: boolean;
+            };
             header?: never;
             path: {
                 clinic_id: number;

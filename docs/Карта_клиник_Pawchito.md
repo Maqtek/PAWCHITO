@@ -27,7 +27,7 @@
 - `location` есть в Clinic (владелец, клиника) и AdminClinic (администратор).
 - `POST /admin/clinics` — `location` необязательно, по умолчанию `null`.
 - `PATCH /admin/clinics/{id}` — `location: null` убирает точку. Исключение из правила «явный `null` — `422`» для остальных полей клиники (Р-67).
-- Новый `GET /clinics/{clinic_id}` — карточка клиники для владельца: `200` Clinic; скрытая или несуществующая — `404`. Врачей карточка берёт из `GET /clinics/{clinic_id}/vets` (Р-68).
+- Новый `GET /clinics/{clinic_id}` — карточка клиники для владельца: `200` Clinic; скрытая или несуществующая — `404`. Врачей карточка берёт из `GET /clinics/{clinic_id}/vets?include_on_vacation=true` (Р-68).
 
 Бэкенд — те же слои, что у каталога записи: router → service → repository. Проверка точки — в схеме `Location` (Pydantic) и в `CHECK` базы.
 
