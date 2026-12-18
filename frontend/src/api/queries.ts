@@ -104,6 +104,8 @@ export const unreadCountQuery = queryOptions({
 export const adminClinicsQuery = queryOptions({
   queryKey: queryKeys.adminClinics,
   queryFn: () => unwrap(api.GET('/admin/clinics')),
+  staleTime: 0,
+  refetchOnMount: 'always',
 })
 
 export const adminClinicQuery = (id: number) =>
