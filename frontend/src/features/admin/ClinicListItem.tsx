@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { AdminClinic } from '../../api/schema'
 import { Badge } from '../../components/ui'
-import { locationOf } from '../map/location'
 import { formatSchedule } from './clinic-format'
 
 function AccountBadge({ clinic }: { clinic: AdminClinic }) {
@@ -27,7 +26,7 @@ export function ClinicListItem({ clinic }: { clinic: AdminClinic }) {
       <span className="mt-1 block text-sm break-words text-ink-muted">{clinic.address}</span>
       <span className="mt-1 flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-ink-muted">{formatSchedule(clinic)}</span>
-        {locationOf(clinic) === null && <Badge tone="butter">Нет на карте</Badge>}
+        {clinic.location === null && <Badge tone="butter">Нет на карте</Badge>}
       </span>
     </Link>
   )

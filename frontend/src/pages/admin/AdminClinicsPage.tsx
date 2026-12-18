@@ -7,7 +7,6 @@ import type { AdminClinic } from '../../api/schema'
 import { Button, EmptyState, LoadError, Spinner, Tabs, TextField } from '../../components/ui'
 import { ClinicFormModal } from '../../features/admin/ClinicFormModal'
 import { ClinicListItem } from '../../features/admin/ClinicListItem'
-import { locationOf } from '../../features/map/location'
 import { PageHeader } from '../../layouts/PageHeader'
 
 type View = 'active' | 'archived'
@@ -39,7 +38,7 @@ export function AdminClinicsPage() {
   function content() {
     if (isPending) return <Spinner label="Загружаем клиники" />
     if (!clinics) return <LoadError title="Не удалось загрузить клиники" onRetry={() => void refetch()} />
-    const withoutLocation = clinics.filter((clinic: AdminClinic) => locationOf(clinic) === null).length
+    const withoutLocation = clinics.filter((clinic: AdminClinic) => clinic.location === null).length
     return (
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -7,7 +7,6 @@ import type { Clinic } from '../../api/schema'
 import { Avatar, Badge, buttonClass, linkClass, LoadError, SectionCard, Spinner } from '../../components/ui'
 import { formatPhone, formatSchedule } from '../../features/admin/clinic-format'
 import { ClinicMap } from '../../features/map'
-import { locationOf } from '../../features/map/location'
 import { PageHeader } from '../../layouts/PageHeader'
 
 function ClinicContacts({ clinic }: { clinic: Clinic }) {
@@ -35,7 +34,7 @@ function ClinicContacts({ clinic }: { clinic: Clinic }) {
           <dd className="mt-1 pl-6">{formatSchedule(clinic)}</dd>
         </div>
       </dl>
-      {locationOf(clinic) !== null && (
+      {clinic.location !== null && (
         <ClinicMap
           clinics={[clinic]}
           label="Клиника на карте"

@@ -1,5 +1,4 @@
 import type { ClinicMapProps, LocationPickerProps } from '../features/map'
-import { locationOf } from '../features/map/location'
 
 // Подмена модуля карты в тестах страниц — Leaflet в jsdom не нужен:
 // vi.mock('../../features/map', () => import('../../test/map-stub'))
@@ -10,7 +9,7 @@ export function ClinicMap({ clinics, selectedId = null, onSelect, renderPopup, l
     <section aria-label={label}>
       <ul>
         {clinics
-          .filter((clinic) => locationOf(clinic) !== null)
+          .filter((clinic) => clinic.location !== null)
           .map((clinic) => (
             <li key={clinic.id}>
               <button type="button" aria-pressed={clinic.id === selectedId} onClick={() => onSelect?.(clinic.id)}>

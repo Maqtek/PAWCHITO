@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { AdminClinic } from '../../api/schema'
 import { Button, Card } from '../../components/ui'
 import { ClinicMap } from '../map'
-import { locationOf } from '../map/location'
 import { ClinicFormModal } from './ClinicFormModal'
 import { formatPhone, formatWorkDays } from './clinic-format'
 
@@ -40,7 +39,7 @@ export function ClinicDetailsSection({
         <dt className="text-sm text-ink-muted">Рабочие дни</dt>
         <dd className="font-bold">{formatWorkDays(clinic.work_days)}</dd>
       </dl>
-      {locationOf(clinic) !== null ? (
+      {clinic.location !== null ? (
         <ClinicMap
           clinics={[clinic]}
           label="Клиника на карте"
