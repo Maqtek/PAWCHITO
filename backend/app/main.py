@@ -57,3 +57,4 @@ app.include_router(notifications_router, prefix=API_PREFIX)
 app.include_router(reminders_router, prefix=API_PREFIX)
 app.include_router(calendar_router, prefix=API_PREFIX)
 app.include_router(home_router, prefix=API_PREFIX)
+

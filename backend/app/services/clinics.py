@@ -60,6 +60,13 @@ class ClinicService:
             raise ClinicNotFoundError
         return clinic
 
+    def get_active(self, clinic_id: int) -> Clinic:
+        """Скрытые клиники недоступны владельцу."""
+        clinic = self.get(clinic_id)
+        if clinic.is_archived:
+            raise ClinicNotFoundError
+        return clinic
+
     def create(self, **fields: Any) -> Clinic:
         return self.clinics.create(**fields)
 
