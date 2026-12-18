@@ -14,6 +14,8 @@ import { recordRequests, settle } from '../../test/requests'
 import { NETWORK } from '../../test/texts'
 import { ClinicFormModal } from './ClinicFormModal'
 
+vi.mock('../map', () => import('../../test/map-stub'))
+
 beforeEach(() => {
   loginMockAs('admin')
 })
@@ -100,11 +102,13 @@ describe('ClinicFormModal: добавление', () => {
   })
 
   it('добавление: телефон нормализован, дни по порядку, клиника на сервере', async () => {
+    const posts = recordRequests('post', '*/api/admin/clinics')
     const { user, dialog, onSaved } = renderForm()
     await fillRequired(user)
     await user.click(screen.getByRole('checkbox', { name: 'Сб' }))
     await user.click(within(dialog).getByRole('button', { name: 'Добавить клинику' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(posts.bodies[0]).toMatchObject({ location: null })
     expect(onSaved.mock.calls[0][0]).toMatchObject({
       name: 'Лапа',
       phone: '+79997778899',
@@ -187,6 +191,99 @@ describe('ClinicFormModal: добавление', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(NETWORK)
     await waitFor(() => expect(screen.getByTestId('list')).toHaveTextContent('|Лапа'))
     expect(onSaved).not.toHaveBeenCalled()
+  })
+})
+
+describe('ClinicFormModal: точка на карте', () => {
+  const point = { lat: 55.75, lng: 37.62 }
+
+  it('новая клиника — POST с выбранной точкой', async () => {
+    const posts = recordRequests('post', '*/api/admin/clinics')
+    const { user, onSaved } = renderForm()
+    await fillRequired(user)
+    expect(screen.getByText('Точка не задана')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
+    await user.click(screen.getByRole('button', { name: 'Добавить клинику' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(posts.bodies[0]).toMatchObject({ location: point })
+    expect(onSaved.mock.calls[0][0].location).toEqual(point)
+  })
+
+  it('перенос точки — в PATCH только новые координаты', async () => {
+    const patches = recordPatches()
+    const { user, onSaved } = renderForm(vetDoctor())
+    expect(screen.getByText('Точка: 55.7601, 37.6186')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(patches.bodies).toEqual([{ location: point }])
+    expect(vetDoctor().location).toEqual(point)
+  })
+
+  it('удаление точки — PATCH с явным null', async () => {
+    const patches = recordPatches()
+    const { user, onSaved } = renderForm(vetDoctor())
+    await user.click(screen.getByRole('button', { name: 'Убрать точку' }))
+    expect(screen.getByText('Точка не задана')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(patches.bodies).toEqual([{ location: null }])
+    expect(vetDoctor().location).toBeNull()
+  })
+
+  it('у клиники без поля location поставили точку и убрали — PATCH не нужен', async () => {
+    const patches = recordPatches()
+    const { user, onClose } = renderForm({ ...vetDoctor(), location: undefined })
+    await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
+    await user.click(screen.getByRole('button', { name: 'Убрать точку' }))
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(patches.count).toBe(0)
+  })
+
+  it('422 у координат — обе ошибки под картой, фокус на группе, после правки можно сохранить', async () => {
+    server.use(
+      http.patch('*/api/admin/clinics/:id', () => HttpResponse.json({
+        detail: [
+          { loc: ['body', 'location', 'lat'], msg: 'Неверная широта.', type: 'value_error' },
+          { loc: ['body', 'location', 'lng'], msg: 'Неверная долгота.', type: 'value_error' },
+        ],
+      }, { status: 422 }), { once: true }),
+    )
+    const { user, onSaved } = renderForm(vetDoctor())
+    const group = screen.getByRole('group', { name: 'Точка на карте' })
+    await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    const message = 'Неверная широта. Неверная долгота.'
+    expect(await within(group).findByText(message)).toBeInTheDocument()
+    expect(group).toHaveFocus()
+    expect(group).toHaveAccessibleDescription(message)
+    expect(onSaved).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Убрать точку' }))
+    expect(within(group).queryByText(message)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+  })
+
+  it('422 у location и адреса — каждое сообщение остаётся у своего поля', async () => {
+    server.use(
+      http.post('*/api/admin/clinics', () => HttpResponse.json({
+        detail: [
+          { loc: ['body', 'location'], msg: 'Проверьте точку', type: 'value_error' },
+          { loc: ['body', 'address'], msg: 'Проверьте адрес', type: 'value_error' },
+        ],
+      }, { status: 422 })),
+    )
+    const { user } = renderForm()
+    await fillRequired(user)
+    await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
+    await user.click(screen.getByRole('button', { name: 'Добавить клинику' }))
+    const group = screen.getByRole('group', { name: 'Точка на карте' })
+    expect(await within(group).findByText('Проверьте точку')).toBeInTheDocument()
+    expect(screen.getByLabelText('Адрес')).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Убрать точку' }))
+    expect(screen.getByText('Проверьте адрес')).toBeInTheDocument()
+    expect(screen.queryByText('Проверьте точку')).not.toBeInTheDocument()
   })
 })
 

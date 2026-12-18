@@ -1,14 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type ReactNode } from 'react'
 import { api } from '../../api/client'
-import { validationMessages } from '../../api/error-messages'
+import { errorMessage, validationMessages } from '../../api/error-messages'
+import { ApiError } from '../../api/errors'
 import { clinicLimits } from '../../api/limits'
 import { unwrap } from '../../api/queries'
-import type { AdminClinic, ClinicCreate } from '../../api/schema'
+import type { AdminClinic, ClinicCreate, ClinicLocation } from '../../api/schema'
 import { CheckboxField, FormActions, Modal, SelectField, TextField } from '../../components/ui'
 import { changedFields } from '../../lib/changed-fields'
 import { useForm } from '../../lib/use-form'
 import { requiredError } from '../../lib/checks'
+import { LocationPicker } from '../map'
 import { saveClinic } from './clinic-cache'
 import {
   halfHourOptions,
@@ -39,6 +41,17 @@ export function ClinicFormModal({ open, onClose, clinic, onSaved }: ClinicFormMo
 
 const timeOptions = halfHourOptions.map((time) => ({ value: time, label: time }))
 
+// useForm хранит строки. Пустая строка означает, что точки нет.
+function serializeLocation(point: ClinicLocation | null | undefined): string {
+  return point ? `${point.lat},${point.lng}` : ''
+}
+
+function parseLocation(value: string): ClinicLocation | null {
+  if (!value) return null
+  const [lat, lng] = value.split(',').map(Number)
+  return { lat, lng }
+}
+
 function initialValues(clinic?: AdminClinic) {
   return clinic
     ? {
@@ -48,8 +61,9 @@ function initialValues(clinic?: AdminClinic) {
         opens_at: clinic.opens_at,
         closes_at: clinic.closes_at,
         work_days: serializeWorkDays(clinic.work_days),
+        location: serializeLocation(clinic.location),
       }
-    : { name: '', address: '', phone: '', opens_at: '09:00', closes_at: '20:00', work_days: '1,2,3,4,5' }
+    : { name: '', address: '', phone: '', opens_at: '09:00', closes_at: '20:00', work_days: '1,2,3,4,5', location: '' }
 }
 
 type ClinicValues = ReturnType<typeof initialValues>
@@ -65,6 +79,7 @@ function toPayload(values: ClinicValues): ClinicCreate {
     opens_at: values.opens_at,
     closes_at: values.closes_at,
     work_days: parseWorkDays(values.work_days),
+    location: parseLocation(values.location),
   }
 }
 
@@ -78,6 +93,7 @@ interface ClinicFormProps {
 
 function ClinicForm({ clinic, onSaved, onCancel, onBusyChange }: ClinicFormProps) {
   const queryClient = useQueryClient()
+  const locationErrorId = useId()
   // Поля заполнены данными на момент открытия; сравнивать с обновившимся кэшем нельзя:
   // PATCH унёс бы старое значение поля, которое другой администратор уже поменял.
   const [baseline] = useState(clinic)
@@ -92,9 +108,21 @@ function ClinicForm({ clinic, onSaved, onCancel, onBusyChange }: ClinicFormProps
       work_days: parseWorkDays(values.work_days).length > 0 ? undefined : validationMessages.workDays,
     }),
     onBusyChange,
+    onError: (error) => {
+      if (!(error instanceof ApiError) || error.status !== 422) return
+      // Сервер может указать как всю точку, так и каждую координату отдельно.
+      const location = Object.entries(error.pathErrors)
+        .filter(([path]) => path === 'location' || path.startsWith('location.'))
+        .map(([, message]) => message)
+        .join(' ')
+      if (location) return { fields: { ...error.fieldErrors, location }, form: errorMessage(error) }
+    },
     onSubmit: async (values) => {
       const payload = toPayload(values)
-      const update = baseline && changedFields(payload, baseline, { work_days: sameWorkDays })
+      const update = baseline && changedFields(payload, baseline, {
+        work_days: sameWorkDays,
+        location: (a, b) => a?.lat === b?.lat && a?.lng === b?.lng,
+      })
       if (update && Object.keys(update).length === 0) {
         onCancel()
         return
@@ -106,6 +134,7 @@ function ClinicForm({ clinic, onSaved, onCancel, onBusyChange }: ClinicFormProps
       onSaved(await saveClinic(queryClient, request, baseline?.id))
     },
   })
+  const locationError = form.field('location').error
 
   return (
     <form noValidate onSubmit={form.handleSubmit} className="flex flex-col gap-4">
@@ -131,6 +160,25 @@ function ClinicForm({ clinic, onSaved, onCancel, onBusyChange }: ClinicFormProps
       {baseline && (
         <p className="text-sm text-ink-muted">Существующие записи не меняются, новые слоты считаются по новым часам.</p>
       )}
+      <fieldset
+        name="location"
+        tabIndex={-1}
+        className="min-w-0"
+        aria-describedby={locationError ? locationErrorId : undefined}
+        aria-invalid={locationError ? true : undefined}
+      >
+        <legend className="mb-2 text-sm font-bold text-ink">Точка на карте</legend>
+        <LocationPicker
+          label="Карта для выбора точки клиники"
+          value={parseLocation(form.values.location)}
+          onChange={(point) => form.setValue('location', serializeLocation(point))}
+        />
+        {locationError && (
+          <p id={locationErrorId} className="mt-1.5 text-xs font-bold text-coral-ink">
+            {locationError}
+          </p>
+        )}
+      </fieldset>
       <FormActions
         error={form.formError}
         submitting={form.submitting}
