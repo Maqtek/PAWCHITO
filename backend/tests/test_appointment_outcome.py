@@ -11,7 +11,14 @@ from sqlalchemy.orm import Session
 from app.main import app
 from app.models import Clinic, User, UserRole, Vet
 from app.models.appointment import Appointment
-from app.models.enums import AppointmentReason, AppointmentStatus, NotificationType, ReminderSource
+from app.models.enums import (
+    AppointmentReason,
+    AppointmentStatus,
+    EventCategory,
+    NotificationType,
+    ReminderSource,
+    ReminderStatus,
+)
 from app.models.health import Observation, PetCondition, Vaccination
 from app.models.notification import Notification
 from app.models.pet import Pet
@@ -66,7 +73,16 @@ def test_outcome_persists_atomically_and_is_visible_in_history(
         "conclusion": "  Осмотр\nзавершён  ",
         "recommendations": " ",
         "care_status": "treatment",
-        "prescriptions": [prescription],
+        "prescriptions": [
+            prescription,
+            {
+                "drug": "Капли",
+                "dosage": "2 капли",
+                "times": ["12:00"],
+                "duration_days": 2,
+                "start_date": "2026-12-10",
+            },
+        ],
         "vaccinations": [{"name": "Рабис", "date": "2026-12-09", "next_date": "2027-12-09"}],
         "conditions": [{"kind": "chronic", "title": "Отит"}],
         "pet_update": {"breed": "Сибирская", "weight": 4.25},
@@ -118,14 +134,16 @@ def test_outcome_persists_atomically_and_is_visible_in_history(
     response = client.post(url, headers=clinic_headers, json=body)
     assert response.status_code == 200, response.text
     result = response.json()
-    assert result["created_reminders"] == 3
+    assert result["created_reminders"] == 5
     saved = result["appointment"]
     assert saved["status"] == "completed"
     outcome = saved["outcome"]
     assert outcome["conclusion"] == "Осмотр\nзавершён"
     assert outcome["recommendations"] is None and outcome["care_status"] == "treatment"
-    assert outcome["prescriptions"][0]["times"] == ["12:00", "21:30"]
-    assert outcome["prescriptions"][0]["start_date"] == "2026-12-09"
+    first, second = outcome["prescriptions"]
+    assert first["times"] == ["12:00", "21:30"]
+    assert first["start_date"] == "2026-12-09"
+    assert second["start_date"] == "2026-12-10"
     assert outcome["vaccinations"][0]["source"] == "clinic"
     assert outcome["vaccinations"][0]["appointment_id"] == row.id
     assert client.get(detail_url, headers=owner_headers).json() == saved
@@ -136,14 +154,31 @@ def test_outcome_persists_atomically_and_is_visible_in_history(
     assert client.post(url, headers=clinic_headers, json=body).status_code == 409
 
     reminders = db.scalars(select(Reminder).order_by(Reminder.due_at)).all()
-    assert [item.due_at.strftime("%d %H:%M") for item in reminders] == [
+    assert len(reminders) == 5
+    assert [
+        item.due_at.strftime("%d %H:%M")
+        for item in reminders
+        if item.prescription_id == first["id"]
+    ] == [
         "09 21:30",
         "10 12:00",
         "10 21:30",
     ]
-    assert all(
-        len(item.title) == 202 and item.source == ReminderSource.prescription for item in reminders
-    )
+    assert [
+        item.due_at.strftime("%d %H:%M")
+        for item in reminders
+        if item.prescription_id == second["id"]
+    ] == [
+        "10 12:00",
+        "11 12:00",
+    ]
+    assert {item.title for item in reminders} == {"А" * 100 + ", " + "Б" * 100, "Капли, 2 капли"}
+    for item in reminders:
+        assert item.pet_id == pet.id
+        assert item.source == ReminderSource.prescription
+        assert item.category == EventCategory.treatment
+        assert item.status == ReminderStatus.pending
+        assert item.repeat_interval_days is None and item.series_id is None
     observation = db.scalars(select(Observation)).one()
     assert observation.date == now.date() and observation.source == "clinic"
     assert db.scalars(select(PetCondition)).one().source == "clinic"

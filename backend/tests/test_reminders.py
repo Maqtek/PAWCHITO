@@ -104,7 +104,7 @@ def test_custom_reminder_lifecycle(
     assert invalid.json()["detail"][0]["loc"] == ["body", "pet_id"]
 
 
-def test_course_and_completed_reminders_are_read_only(
+def test_course_permissions_and_archive_keep_only_marked_reminders(
     client: TestClient, db: Session, make_user: Callable[..., User], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setitem(app.dependency_overrides, get_booking_now, lambda: NOW)
@@ -165,10 +165,53 @@ def test_course_and_completed_reminders_are_read_only(
     foreign = client.get(URL, headers=other, params={"prescription_id": rx.id})
     assert foreign.status_code == 422
     assert foreign.json()["detail"][0]["loc"] == ["query", "prescription_id"]
-    assert (
-        client.post(f"/api/pets/{pet_id}/archive", headers=owner).json()["deleted_reminders"] == 1
+    completed = client.post(f"{URL}/{course.id}/done", headers=owner)
+    assert completed.status_code == 200
+    assert completed.json()["next"] is None
+    assert completed.json()["reminder"]["status"] == "done"
+    assert completed.json()["reminder"]["prescription_id"] == rx.id
+
+    pending_dose = Reminder(
+        pet_id=pet_id,
+        source=ReminderSource.prescription,
+        prescription_id=rx.id,
+        title=course.title,
+        due_at=course.due_at + timedelta(hours=4),
     )
-    assert [item["id"] for item in client.get(URL, headers=owner).json()] == [history.id]
+    db.add(pending_dose)
+    db.flush()
+    new_task = {"title": "Своё дело", "due_at": "2026-12-09T01:00:00+03:00"}
+    recurring = client.post(
+        URL, headers=owner, json={**new_task, "pet_id": pet_id, "repeat_interval_days": 2}
+    )
+    assert recurring.status_code == 201
+    recurring_id = recurring.json()["id"]
+    skipped = client.post(f"{URL}/{recurring_id}/skip", headers=owner)
+    assert skipped.status_code == 200
+    next_id = skipped.json()["next"]["id"]
+
+    second_pet = create_pet(client, owner)
+    second_pet_task = client.post(URL, headers=owner, json={**new_task, "pet_id": second_pet})
+    assert second_pet_task.status_code == 201
+
+    archive = client.post(f"/api/pets/{pet_id}/archive", headers=owner)
+    assert archive.status_code == 200
+    assert archive.json()["deleted_reminders"] == 2
+    assert (
+        client.post(f"/api/pets/{pet_id}/archive", headers=owner).json()["deleted_reminders"] == 0
+    )
+    kept = client.get(URL, headers=owner, params={"pet_id": pet_id}).json()
+    assert {item["id"]: item["status"] for item in kept} == {
+        history.id: "done",
+        course.id: "done",
+        recurring_id: "skipped",
+    }
+    assert {item["done_at"] for item in kept} == {NOW.isoformat()}
+    assert client.post(f"{URL}/{next_id}/done", headers=owner).status_code == 404
+    assert client.post(f"{URL}/{pending_dose.id}/skip", headers=owner).status_code == 404
+    assert client.get(URL, headers=owner, params={"pet_id": second_pet}).json() == [
+        second_pet_task.json()
+    ]
 
 
 def test_mark_reminders_by_moscow_day_and_keep_series_schedule(
