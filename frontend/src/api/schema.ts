@@ -12,9 +12,6 @@ import type { components as GeneratedComponents, paths as GeneratedPaths } from 
 /** Схемы из openapi.json. */
 type Generated = GeneratedComponents['schemas']
 
-type Json<T> = { headers: { [name: string]: unknown }; content: { 'application/json': T } }
-type ClinicIdPath = { query?: never; header?: never; path: { clinic_id: number }; cookie?: never }
-
 export interface components {
   schemas: {
     Species: 'dog' | 'cat' | 'other'
@@ -143,20 +140,6 @@ interface ManualPaths {
   '/admin/clinics/{clinic_id}': Omit<GeneratedPaths['/admin/clinics/{clinic_id}'], 'patch'> & {
     patch: Omit<GeneratedPaths['/admin/clinics/{clinic_id}']['patch'], 'requestBody'> & {
       requestBody: { content: { 'application/json': Schemas['ClinicUpdate'] } }
-    }
-  }
-  /** Карточка клиники для владельца (Р-68), пока бэкенд её не отдаёт (#196). */
-  '/clinics/{clinic_id}': {
-    parameters: ClinicIdPath
-    get: {
-      parameters: ClinicIdPath
-      requestBody?: never
-      responses: {
-        200: Json<Schemas['Clinic']>
-        401: Json<Schemas['Error']>
-        403: Json<Schemas['Error']>
-        404: Json<Schemas['Error']>
-      }
     }
   }
   // Генератор OpenAPI представляет binary как string, а браузер отправляет Blob в FormData.
