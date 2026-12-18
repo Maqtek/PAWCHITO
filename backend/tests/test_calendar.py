@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.main import app
@@ -148,3 +149,24 @@ def test_calendar_groups_moscow_events_for_owned_pet(
     assert [item["id"] for item in result["tomorrow"]] == [tomorrow.id]
     assert result["tomorrow"][0]["is_overdue"] is False
     assert [item["id"] for item in result["later"]] == [last.id]
+
+
+def test_calendar_compares_vaccine_names_with_unicode_case_rules(db: Session) -> None:
+    """lower() в календаре не зависит от локали базы: на локали C кириллица
+    иначе не меняет регистр, и устаревший срок прививки остаётся (миграция 0014).
+    """
+    view = db.scalar(text("SELECT pg_get_viewdef('calendar_events'::regclass)"))
+    assert view is not None
+    assert "lower((later.name)::text)" not in view
+    normalized_view = view.replace('"', "")
+    assert "COLLATE pg_unicode_fast" in normalized_view or "COLLATE und-x-icu" in normalized_view
+    # то самое сравнение из представления — на данных с сортировкой C, как на базе с локалью C
+    collation = "pg_unicode_fast" if "pg_unicode_fast" in view else "und-x-icu"
+    same = db.scalar(
+        text(
+            f'SELECT lower((CAST(:a AS text) COLLATE "C") COLLATE "{collation}") '
+            f'= lower((CAST(:b AS text) COLLATE "C") COLLATE "{collation}")'
+        ),
+        {"a": "Заменённая", "b": "заменённая"},
+    )
+    assert same is True
