@@ -231,9 +231,10 @@ describe('ClinicFormModal: точка на карте', () => {
     expect(vetDoctor().location).toBeNull()
   })
 
-  it('у клиники без поля location поставили точку и убрали — PATCH не нужен', async () => {
+  // Бэкенд всегда отдаёт location (#195): клиника без точки приходит с location: null
+  it('у клиники без точки поставили точку и убрали — PATCH не нужен', async () => {
     const patches = recordPatches()
-    const { user, onClose } = renderForm({ ...vetDoctor(), location: undefined })
+    const { user, onClose } = renderForm({ ...vetDoctor(), location: null })
     await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
     await user.click(screen.getByRole('button', { name: 'Убрать точку' }))
     await user.click(screen.getByRole('button', { name: 'Сохранить' }))

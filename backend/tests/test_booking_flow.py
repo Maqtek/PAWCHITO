@@ -115,7 +115,9 @@ def test_booking_catalog_filters_clinics_and_vets(
     owner = auth_headers(make_user())
     clinic_user = make_user(UserRole.clinic)
     now = datetime(2026, 12, 9, 9, tzinfo=ZoneInfo("Europe/Moscow"))
-    selected = Clinic(**{**CLINIC, "name": "Бета"}, account=clinic_user)
+    selected = Clinic(
+        **{**CLINIC, "name": "Бета"}, account=clinic_user, latitude=55.751244, longitude=37.618423
+    )
     empty = Clinic(**{**CLINIC, "name": "Альфа"})
     hidden = Clinic(**{**CLINIC, "name": "Архив"}, archived_at=now)
     db.add_all(
@@ -144,7 +146,11 @@ def test_booking_catalog_filters_clinics_and_vets(
         "opens_at",
         "closes_at",
         "work_days",
+        "location",
     }
+    # раздел «Клиники» ставит на карту только клиники с точкой (Р-67)
+    assert clinics[0]["location"] is None
+    assert clinics[1]["location"] == {"lat": 55.751244, "lng": 37.618423}
     assert len(clinics[0]["opens_at"]) == len(clinics[0]["closes_at"]) == 5
 
     vets = client.get(f"/api/clinics/{selected.id}/vets", headers=owner).json()

@@ -180,6 +180,72 @@ class TestReadAndUpdate:
         assert client.patch(f"{URL}/999999", json={}, headers=admin).status_code == 404
 
 
+class TestLocation:
+    """Точка клиники на карте (Р-67, контракты 1.12)."""
+
+    POINT: dict[str, Any] = {"lat": 55.751244, "lng": 37.618423}
+
+    def test_create_without_location(self, client: TestClient, admin: dict[str, str]) -> None:
+        assert _create(client, admin)["location"] is None
+
+    def test_create_with_location(
+        self, client: TestClient, admin: dict[str, str], db: Session
+    ) -> None:
+        body = _create(client, admin, location=self.POINT)
+        assert body["location"] == self.POINT
+        clinic = db.get(Clinic, body["id"])
+        assert clinic is not None
+        assert (clinic.latitude, clinic.longitude) == (55.751244, 37.618423)
+        listed = client.get(URL, headers=admin).json()
+        assert listed[0]["location"] == self.POINT
+
+    @pytest.mark.parametrize(
+        ("location", "field"),
+        [
+            ({"lat": 55.75}, "lng"),  # половину точки передать нельзя
+            ({"lng": 37.62}, "lat"),
+            ({"lat": 90.000001, "lng": 0}, "lat"),
+            ({"lat": -91, "lng": 0}, "lat"),
+            ({"lat": 0, "lng": 180.5}, "lng"),
+            ({"lat": 0, "lng": -181}, "lng"),
+            ({"lat": "55.75", "lng": 37.62}, "lat"),  # строки не проходят
+            ({"lat": True, "lng": 37.62}, "lat"),  # и true/false тоже
+            ({"lat": 55.75, "lng": None}, "lng"),
+        ],
+    )
+    def test_bad_location_422(
+        self, client: TestClient, admin: dict[str, str], location: dict[str, Any], field: str
+    ) -> None:
+        response = client.post(URL, json={**CLINIC, "location": location}, headers=admin)
+        assert response.status_code == 422, response.text
+        locs = [e["loc"] for e in response.json()["detail"]]
+        assert ["body", "location", field] in [list(loc) for loc in locs]
+
+    def test_bounds_and_integers_accepted(self, client: TestClient, admin: dict[str, str]) -> None:
+        corner = {"lat": -90, "lng": 180}
+        assert _create(client, admin, location=corner)["location"] == {"lat": -90.0, "lng": 180.0}
+
+    def test_patch_set_move_and_remove(self, client: TestClient, admin: dict[str, str]) -> None:
+        url = f"{URL}/{_create(client, admin)['id']}"
+        body = client.patch(url, json={"location": self.POINT}, headers=admin).json()
+        assert body["location"] == self.POINT
+        moved = {"lat": 59.93, "lng": 30.31}
+        assert (
+            client.patch(url, json={"location": moved}, headers=admin).json()["location"] == moved
+        )
+        # другие поля не трогают точку
+        body = client.patch(url, json={"phone": "+79991112233"}, headers=admin).json()
+        assert body["location"] == moved
+        # явный null убирает точку — исключение из правила «null — 422» (Р-67)
+        assert client.patch(url, json={"location": None}, headers=admin).json()["location"] is None
+
+    def test_patch_bad_location_422(self, client: TestClient, admin: dict[str, str]) -> None:
+        url = f"{URL}/{_create(client, admin, location=self.POINT)['id']}"
+        response = client.patch(url, json={"location": {"lat": 100, "lng": 0}}, headers=admin)
+        assert response.status_code == 422
+        assert client.get(url, headers=admin).json()["location"] == self.POINT
+
+
 class TestArchive:
     def _with_account(
         self, client: TestClient, admin: dict[str, str], db: Session, make_user: Callable[..., User]
