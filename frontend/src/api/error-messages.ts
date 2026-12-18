@@ -8,8 +8,6 @@ export type ErrorContext =
   | 'recover'
   | 'change-password'
   | 'recovery-code'
-  | 'profile'
-  | 'clinic'
   | 'clinic-account'
   | 'vet'
   | 'pet'
@@ -17,6 +15,7 @@ export type ErrorContext =
   | 'booking'
   | 'appointment'
   | 'clinic-appointment'
+  | 'reminder'
   | 'default'
 
 const NETWORK = 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.'
@@ -48,6 +47,11 @@ const byContext: Partial<Record<ErrorContext, Partial<Record<number, string>>>> 
   'clinic-appointment': {
     404: 'Запись не найдена. Список обновлён.',
     409: 'Запись уже изменилась: её подтвердили, отменили или время приёма прошло. Список обновлён.',
+  },
+  reminder: {
+    403: 'Дела курса не удаляются. Список обновлён.',
+    404: 'Дело не найдено. Список обновлён.',
+    409: 'Дело уже отмечено или его день ещё не наступил. Список обновлён.',
   },
 }
 
@@ -91,6 +95,10 @@ export const validationMessages = {
   slotTaken: 'Это время только что заняли. Выберите другое.',
   clinicComment: 'Напишите владельцу, почему запись отменена',
   dateRange: '«По» — не раньше «С»',
+  dateBeforeToday: 'Дата — не раньше сегодняшнего дня',
+  yearAhead: 'Не дальше чем на год вперёд',
+  timePast: 'Это время уже прошло',
+  repeatDays: 'Повтор — от 1 до 365 дней',
 } as const
 
 /** Почему пользователь оказался на экране входа. */

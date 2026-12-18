@@ -1,19 +1,53 @@
 import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { AppRoutes } from '../../app/routes'
 import { server } from '../../mocks/node'
 import { loginMockAs } from '../../mocks/session'
 import { updateServer } from '../../mocks/server-state'
-import { renderWithProviders } from '../../test/render'
+import { renderRoute } from '../../test/route'
 
 beforeEach(() => {
   loginMockAs('admin')
 })
 
-const renderList = () => renderWithProviders(<AppRoutes />, { route: '/admin/clinics' })
+const renderList = () => renderRoute('/admin/clinics')
 
+// Добавление клиники из списка — переход на её страницу со статусом — проверяет AdminClinicPage.test.tsx.
 describe('AdminClinicsPage', () => {
+  it('счётчик и пометка у клиники без точки', async () => {
+    renderList()
+    expect(await screen.findByText('Всего без точки (1)')).toBeInTheDocument()
+    const zoovet = screen.getByRole('link', { name: /Зоовет/ })
+    expect(within(zoovet).getByText('Нет на карте')).toBeInTheDocument()
+    expect(screen.getAllByText('Нет на карте')).toHaveLength(1)
+  })
+
+  it('общий счётчик учитывает скрытые клиники и не зависит от поиска и вкладки', async () => {
+    updateServer((state) => {
+      for (const clinic of state.clinics) {
+        if (clinic.archived_at !== null) clinic.location = null
+      }
+    })
+    const { user } = renderList()
+    const search = await screen.findByLabelText('Поиск по названию или адресу')
+    await user.type(search, 'ВетДоктор')
+    expect(screen.queryByText('Нет на карте')).not.toBeInTheDocument()
+    expect(screen.getByText('Всего без точки (2)')).toBeInTheDocument()
+    await user.clear(search)
+    await user.click(screen.getByRole('tab', { name: 'Скрытые (1)' }))
+    expect(screen.getByText('Всего без точки (2)')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /Айболит/ })).getByText('Нет на карте')).toBeInTheDocument()
+  })
+
+  it('все точки заданы, включая нулевые координаты — счётчик равен нулю', async () => {
+    updateServer((state) => {
+      for (const clinic of state.clinics) clinic.location ??= { lat: 0, lng: 0 }
+    })
+    renderList()
+    expect(await screen.findByText('Всего без точки (0)')).toBeInTheDocument()
+    expect(screen.queryByText('Нет на карте')).not.toBeInTheDocument()
+  })
+
   it('вкладки со счётчиками: по умолчанию активные, скрытые — отдельно', async () => {
     const { user } = renderList()
     expect(await screen.findByRole('tab', { name: 'Активные (3)' })).toHaveAttribute('aria-selected', 'true')
@@ -53,29 +87,11 @@ describe('AdminClinicsPage', () => {
     expect(screen.queryByRole('link', { name: /Новая/ })).not.toBeInTheDocument()
   })
 
-  it('добавление — переход на страницу клиники со статусом', async () => {
-    const { user } = renderList()
-    await user.click(await screen.findByRole('button', { name: 'Добавить клинику' }))
-    const dialog = screen.getByRole('dialog', { name: 'Новая клиника' })
-    await user.type(within(dialog).getByLabelText('Название'), 'Лапа')
-    await user.type(within(dialog).getByLabelText('Адрес'), 'ул. Мира, 1')
-    await user.type(within(dialog).getByLabelText('Телефон'), '89997778899')
-    await user.click(within(dialog).getByRole('button', { name: 'Добавить клинику' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Лапа' })).toBeInTheDocument()
-    // Сообщение приходит следующим рендером, в уже показанный регион статуса.
-    expect(await screen.findByText('Клиника добавлена. Создайте аккаунт, чтобы клиника могла войти.')).toBeInTheDocument()
-  })
-
-  it('пустой список и ошибка загрузки', async () => {
+  it('пустой список', async () => {
     server.use(http.get('*/api/admin/clinics', () => HttpResponse.json([])))
-    const first = renderList()
-    expect(await screen.findByText('Клиник пока нет')).toBeInTheDocument()
-    first.unmount()
-
-    server.use(http.get('*/api/admin/clinics', () => HttpResponse.json({ detail: 'Ошибка' }, { status: 500 })))
     renderList()
-    expect(await screen.findByText('Не удалось загрузить клиники')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Повторить' })).toBeInTheDocument()
+    expect(await screen.findByText('Клиник пока нет')).toBeInTheDocument()
+    expect(screen.getByText('Всего без точки (0)')).toBeInTheDocument()
   })
 
   it('нет скрытых клиник — пустая вкладка «Скрытые»', async () => {
@@ -88,10 +104,11 @@ describe('AdminClinicsPage', () => {
     expect(screen.getByText('Скрытых клиник нет')).toBeInTheDocument()
   })
 
-  it('«Повторить» после ошибки загрузки показывает список', async () => {
+  it('ошибка загрузки — сообщение; «Повторить» показывает список', async () => {
     server.use(http.get('*/api/admin/clinics', () => HttpResponse.json({ detail: 'Ошибка' }, { status: 500 }), { once: true }))
     const { user } = renderList()
-    await user.click(await screen.findByRole('button', { name: 'Повторить' }))
+    expect(await screen.findByText('Не удалось загрузить клиники')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Повторить' }))
     expect(await screen.findByRole('link', { name: /ВетДоктор/ })).toBeInTheDocument()
     expect(screen.queryByText('Не удалось загрузить клиники')).not.toBeInTheDocument()
   })

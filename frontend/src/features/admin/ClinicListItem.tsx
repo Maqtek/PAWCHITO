@@ -3,7 +3,7 @@ import type { AdminClinic } from '../../api/schema'
 import { Badge } from '../../components/ui'
 import { formatSchedule } from './clinic-format'
 
-export function AccountBadge({ clinic }: { clinic: AdminClinic }) {
+function AccountBadge({ clinic }: { clinic: AdminClinic }) {
   if (!clinic.account) return <Badge tone="butter">Нет аккаунта</Badge>
   if (!clinic.account.is_active) return <Badge tone="coral">Заблокирован</Badge>
   return (
@@ -24,7 +24,10 @@ export function ClinicListItem({ clinic }: { clinic: AdminClinic }) {
         <AccountBadge clinic={clinic} />
       </span>
       <span className="mt-1 block text-sm break-words text-ink-muted">{clinic.address}</span>
-      <span className="mt-1 block text-sm text-ink-muted">{formatSchedule(clinic)}</span>
+      <span className="mt-1 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm text-ink-muted">{formatSchedule(clinic)}</span>
+        {clinic.location === null && <Badge tone="butter">Нет на карте</Badge>}
+      </span>
     </Link>
   )
 }

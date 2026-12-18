@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,8 +8,13 @@ import type { AdminClinic } from '../../api/schema'
 import { server } from '../../mocks/node'
 import { readServer, toAdminClinic, updateServer } from '../../mocks/server-state'
 import { loginMockAs } from '../../mocks/session'
+import { createGate } from '../../test/gate'
 import { renderWithProviders } from '../../test/render'
+import { recordRequests, settle } from '../../test/requests'
+import { NETWORK } from '../../test/texts'
 import { ClinicFormModal } from './ClinicFormModal'
+
+vi.mock('../map', () => import('../../test/map-stub'))
 
 beforeEach(() => {
   loginMockAs('admin')
@@ -42,14 +47,7 @@ function CacheProbe({ id }: { id: number }) {
   )
 }
 
-/** Ворота: запрос держится, пока тест не вызовет release. */
-function createGate() {
-  let release!: () => void
-  const opened = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  return { opened, release }
-}
+const recordPatches = () => recordRequests('patch', '*/api/admin/clinics/:id')
 
 /** Клиника приходит из кэша запроса, как на странице: обновление кэша меняет проп открытого окна. */
 function LiveClinicModal({ id, onSaved, onClose }: { id: number; onSaved: () => void; onClose: () => void }) {
@@ -59,19 +57,14 @@ function LiveClinicModal({ id, onSaved, onClose }: { id: number; onSaved: () => 
 
 describe('ClinicFormModal: добавление', () => {
   it('пустые поля — ошибки, фокус на названии, запроса нет', async () => {
-    let calls = 0
-    server.use(
-      http.post('*/api/admin/clinics', () => {
-        calls += 1
-      }),
-    )
+    const posts = recordRequests('post', '*/api/admin/clinics')
     const { user, dialog } = renderForm()
     expect(within(dialog).getByRole('heading', { name: 'Новая клиника' })).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Добавить клинику' }))
     expect(within(dialog).getAllByText('Заполните поле')).toHaveLength(3)
     expect(screen.getByLabelText('Название')).toHaveFocus()
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(calls).toBe(0)
+    await settle()
+    expect(posts.count).toBe(0)
   })
 
   it('закрытие не позже открытия и ни одного дня — ошибки у полей', async () => {
@@ -109,11 +102,13 @@ describe('ClinicFormModal: добавление', () => {
   })
 
   it('добавление: телефон нормализован, дни по порядку, клиника на сервере', async () => {
+    const posts = recordRequests('post', '*/api/admin/clinics')
     const { user, dialog, onSaved } = renderForm()
     await fillRequired(user)
     await user.click(screen.getByRole('checkbox', { name: 'Сб' }))
     await user.click(within(dialog).getByRole('button', { name: 'Добавить клинику' }))
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(posts.bodies[0]).toMatchObject({ location: null })
     expect(onSaved.mock.calls[0][0]).toMatchObject({
       name: 'Лапа',
       phone: '+79997778899',
@@ -167,7 +162,7 @@ describe('ClinicFormModal: добавление', () => {
     expect(onClose).not.toHaveBeenCalled()
 
     gate.release()
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
     expect(onSaved.mock.calls[0][0]).toMatchObject({ name: 'Лапа' })
     expect(onClose).not.toHaveBeenCalled()
   })
@@ -189,26 +184,113 @@ describe('ClinicFormModal: добавление', () => {
         <ClinicFormModal open onClose={vi.fn()} onSaved={onSaved} />
       </>,
     )
-    await vi.waitFor(() => expect(screen.getByTestId('list')).toHaveTextContent('ВетДоктор'))
+    await waitFor(() => expect(screen.getByTestId('list')).toHaveTextContent('ВетДоктор'))
     const dialog = screen.getByRole('dialog')
     await fillRequired(user)
     await user.click(within(dialog).getByRole('button', { name: 'Добавить клинику' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
-    )
-    await vi.waitFor(() => expect(screen.getByTestId('list')).toHaveTextContent('|Лапа'))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(NETWORK)
+    await waitFor(() => expect(screen.getByTestId('list')).toHaveTextContent('|Лапа'))
     expect(onSaved).not.toHaveBeenCalled()
+  })
+})
+
+describe('ClinicFormModal: точка на карте', () => {
+  const point = { lat: 55.75, lng: 37.62 }
+
+  it('новая клиника — POST с выбранной точкой', async () => {
+    const posts = recordRequests('post', '*/api/admin/clinics')
+    const { user, onSaved } = renderForm()
+    await fillRequired(user)
+    expect(screen.getByText('Точка не задана')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
+    await user.click(screen.getByRole('button', { name: 'Добавить клинику' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(posts.bodies[0]).toMatchObject({ location: point })
+    expect(onSaved.mock.calls[0][0].location).toEqual(point)
+  })
+
+  it('перенос точки — в PATCH только новые координаты', async () => {
+    const patches = recordPatches()
+    const { user, onSaved } = renderForm(vetDoctor())
+    expect(screen.getByText('Точка: 55.7601, 37.6186')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(patches.bodies).toEqual([{ location: point }])
+    expect(vetDoctor().location).toEqual(point)
+  })
+
+  it('удаление точки — PATCH с явным null', async () => {
+    const patches = recordPatches()
+    const { user, onSaved } = renderForm(vetDoctor())
+    await user.click(screen.getByRole('button', { name: 'Убрать точку' }))
+    expect(screen.getByText('Точка не задана')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(patches.bodies).toEqual([{ location: null }])
+    expect(vetDoctor().location).toBeNull()
+  })
+
+  // Бэкенд всегда отдаёт location (#195): клиника без точки приходит с location: null
+  it('у клиники без точки поставили точку и убрали — PATCH не нужен', async () => {
+    const patches = recordPatches()
+    const { user, onClose } = renderForm({ ...vetDoctor(), location: null })
+    await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
+    await user.click(screen.getByRole('button', { name: 'Убрать точку' }))
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(patches.count).toBe(0)
+  })
+
+  it('422 у координат — обе ошибки под картой, фокус на группе, после правки можно сохранить', async () => {
+    server.use(
+      http.patch('*/api/admin/clinics/:id', () => HttpResponse.json({
+        detail: [
+          { loc: ['body', 'location', 'lat'], msg: 'Неверная широта.', type: 'value_error' },
+          { loc: ['body', 'location', 'lng'], msg: 'Неверная долгота.', type: 'value_error' },
+        ],
+      }, { status: 422 }), { once: true }),
+    )
+    const { user, onSaved } = renderForm(vetDoctor())
+    const group = screen.getByRole('group', { name: 'Точка на карте' })
+    await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    const message = 'Неверная широта. Неверная долгота.'
+    expect(await within(group).findByText(message)).toBeInTheDocument()
+    expect(group).toHaveFocus()
+    expect(group).toHaveAccessibleDescription(message)
+    expect(onSaved).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Убрать точку' }))
+    expect(within(group).queryByText(message)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+  })
+
+  it('422 у location и адреса — каждое сообщение остаётся у своего поля', async () => {
+    server.use(
+      http.post('*/api/admin/clinics', () => HttpResponse.json({
+        detail: [
+          { loc: ['body', 'location'], msg: 'Проверьте точку', type: 'value_error' },
+          { loc: ['body', 'address'], msg: 'Проверьте адрес', type: 'value_error' },
+        ],
+      }, { status: 422 })),
+    )
+    const { user } = renderForm()
+    await fillRequired(user)
+    await user.click(screen.getByRole('button', { name: 'Поставить точку' }))
+    await user.click(screen.getByRole('button', { name: 'Добавить клинику' }))
+    const group = screen.getByRole('group', { name: 'Точка на карте' })
+    expect(await within(group).findByText('Проверьте точку')).toBeInTheDocument()
+    expect(screen.getByLabelText('Адрес')).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Убрать точку' }))
+    expect(screen.getByText('Проверьте адрес')).toBeInTheDocument()
+    expect(screen.queryByText('Проверьте точку')).not.toBeInTheDocument()
   })
 })
 
 describe('ClinicFormModal: изменение', () => {
   it('поля заполнены, подсказка про записи; уходят только изменённые поля', async () => {
-    const bodies: unknown[] = []
-    server.use(
-      http.patch('*/api/admin/clinics/:id', async ({ request }) => {
-        bodies.push(await request.clone().json())
-      }),
-    )
+    const patches = recordPatches()
     const { user, dialog, onSaved } = renderForm(vetDoctor())
     expect(within(dialog).getByRole('heading', { name: 'Изменить клинику' })).toBeInTheDocument()
     expect(screen.getByLabelText('Название')).toHaveValue('ВетДоктор')
@@ -216,21 +298,16 @@ describe('ClinicFormModal: изменение', () => {
     await user.clear(screen.getByLabelText('Телефон'))
     await user.type(screen.getByLabelText('Телефон'), '+7 999 123-45-67')
     await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
-    expect(bodies).toEqual([{ phone: '+79991234567' }])
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(patches.bodies).toEqual([{ phone: '+79991234567' }])
   })
 
   it('без изменений — закрывается без запроса', async () => {
-    let calls = 0
-    server.use(
-      http.patch('*/api/admin/clinics/:id', () => {
-        calls += 1
-      }),
-    )
+    const patches = recordPatches()
     const { user, dialog, onClose } = renderForm(vetDoctor())
     await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
-    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
-    expect(calls).toBe(0)
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(patches.count).toBe(0)
   })
 
   it('ответ не дошёл, а изменение применилось — страница клиники и список перечитываются', async () => {
@@ -251,17 +328,15 @@ describe('ClinicFormModal: изменение', () => {
         <ClinicFormModal open clinic={vetDoctor()} onClose={vi.fn()} onSaved={vi.fn()} />
       </>,
     )
-    await vi.waitFor(() => expect(screen.getByTestId('clinic')).toHaveTextContent('+79990000000'))
-    await vi.waitFor(() => expect(screen.getByTestId('list')).toHaveTextContent('ВетДоктор|'))
+    await waitFor(() => expect(screen.getByTestId('clinic')).toHaveTextContent('+79990000000'))
+    await waitFor(() => expect(screen.getByTestId('list')).toHaveTextContent('ВетДоктор|'))
     const dialog = screen.getByRole('dialog')
     await user.clear(screen.getByLabelText('Телефон'))
     await user.type(screen.getByLabelText('Телефон'), '+7 999 123-45-67')
     await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
-    )
-    await vi.waitFor(() => expect(screen.getByTestId('clinic')).toHaveTextContent('+79991234567'))
-    await vi.waitFor(() => expect(screen.getByTestId('list')).toHaveTextContent('ВетДоктор Плюс'))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(NETWORK)
+    await waitFor(() => expect(screen.getByTestId('clinic')).toHaveTextContent('+79991234567'))
+    await waitFor(() => expect(screen.getByTestId('list')).toHaveTextContent('ВетДоктор Плюс'))
   })
 })
 
@@ -278,31 +353,21 @@ describe('ClinicFormModal: клиника обновилась при откры
   }
 
   it('правится только телефон — чужое изменение адреса не откатывается', async () => {
-    const bodies: unknown[] = []
-    server.use(
-      http.patch('*/api/admin/clinics/:id', async ({ request }) => {
-        bodies.push(await request.clone().json())
-      }),
-    )
+    const patches = recordPatches()
     const { user, dialog, onSaved } = await openThenRefetch()
     expect(screen.getByLabelText('Адрес')).toHaveValue('ул. Ленина, 10')
     await user.clear(screen.getByLabelText('Телефон'))
     await user.type(screen.getByLabelText('Телефон'), '+7 999 123-45-67')
     await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
-    expect(bodies).toEqual([{ phone: '+79991234567' }])
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(patches.bodies).toEqual([{ phone: '+79991234567' }])
   })
 
   it('без правок — закрывается без запроса, устаревший PATCH не уходит', async () => {
-    let calls = 0
-    server.use(
-      http.patch('*/api/admin/clinics/:id', () => {
-        calls += 1
-      }),
-    )
+    const patches = recordPatches()
     const { user, dialog, onClose } = await openThenRefetch()
     await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
-    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
-    expect(calls).toBe(0)
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(patches.count).toBe(0)
   })
 })

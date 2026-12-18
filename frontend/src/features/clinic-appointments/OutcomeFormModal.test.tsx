@@ -1,33 +1,21 @@
-import { fireEvent, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AppRoutes } from '../../app/routes'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { server } from '../../mocks/node'
 import { readServer } from '../../mocks/server-state'
-import { loginMockAs, resetMockServer } from '../../mocks/session'
-import { renderWithProviders } from '../../test/render'
-
-/** role="status" есть и у спиннеров, поэтому статус страницы ищем по тексту и проверяем, что он в live-регионе. */
-async function findStatus(text: string) {
-  const message = await screen.findByText(text)
-  expect(message.closest('[role="status"]')).not.toBeNull()
-  return message
-}
+import { setSeedClock } from '../../test/clock'
+import { findStatus } from '../../test/queries'
+import { renderRoute } from '../../test/route'
 
 // Seed пересчитан от среды 28 октября 2026; затем часы — на пятницу 30.10, 10:30: приём №20 Майло (10:00) и №25 Рекса
 // (10:30) подтверждены и ждут итога.
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2026-10-28T06:00:00Z'))
-  resetMockServer()
-  loginMockAs('clinic')
+  setSeedClock('clinic')
   vi.setSystemTime(new Date('2026-10-30T07:30:00Z'))
 })
 
-afterEach(() => {
-  vi.useRealTimers()
-})
-
 async function openOutcome() {
-  const view = renderWithProviders(<AppRoutes />, { route: '/clinic/appointments?view=awaiting' })
+  const view = renderRoute('/clinic/appointments?view=awaiting')
   await view.user.click(await screen.findByRole('button', { name: 'Внести итог, Майло, пятница, 30 октября, 10:00' }))
   return { ...view, dialog: screen.getByRole('dialog', { name: 'Итог приёма' }) }
 }
@@ -54,10 +42,55 @@ describe('форма итога приёма', () => {
     expect(within(dialog).getByText('Время ЧЧ:ММ через запятую, от 1 до 6')).toBeInTheDocument()
   })
 
+  it('ответ 422 — ошибки по путям у полей своей строки, фокус на первом неверном', async () => {
+    server.use(
+      http.post('*/api/clinic/appointments/:id/outcome', () =>
+        HttpResponse.json(
+          {
+            detail: [
+              { loc: ['body', 'prescriptions', 0, 'times'], msg: 'Неверное время приёма', type: 'value_error' },
+              { loc: ['body', 'vaccinations', 0, 'date'], msg: 'Неверная дата прививки', type: 'value_error' },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+    const { user, dialog } = await openOutcome()
+    await user.type(within(dialog).getByLabelText('Заключение'), 'Отит')
+    await user.selectOptions(within(dialog).getByLabelText('Статус ухода'), 'На лечении')
+    await user.click(within(dialog).getByRole('button', { name: 'Добавить рецепт' }))
+    await user.type(within(dialog).getByLabelText('Препарат'), 'Отипакс')
+    await user.type(within(dialog).getByLabelText('Дозировка'), '2 капли')
+    await user.type(within(dialog).getByLabelText('Время приёма'), '09:00')
+    await user.click(within(dialog).getByRole('button', { name: 'Добавить прививку' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Добавить прививку' }))
+    const [firstName, secondName] = within(dialog).getAllByLabelText('Название прививки')
+    await user.type(firstName, 'Рабис')
+    await user.type(secondName, 'DHPPi')
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить итог' }))
+
+    expect(await within(dialog).findByText('Проверьте поля формы.')).toBeInTheDocument()
+    const times = within(dialog).getByLabelText('Время приёма')
+    expect(times).toHaveFocus()
+    expect(times).toHaveAccessibleDescription('Неверное время приёма Через запятую: 09:00, 21:00')
+    // Ошибка прививки — у даты её строки: не у даты начала рецепта и не у соседней прививки.
+    const [firstDate, secondDate] = within(dialog).getAllByLabelText('Дата прививки')
+    expect(firstDate).toHaveAccessibleDescription('Неверная дата прививки')
+    expect(secondDate).not.toHaveAttribute('aria-invalid')
+    expect(within(dialog).getByLabelText('Начало')).not.toHaveAttribute('aria-invalid')
+    // Правка поля убирает его серверную ошибку, остальные остаются.
+    await user.clear(times)
+    await user.type(times, '10:00')
+    expect(times).not.toHaveAttribute('aria-invalid')
+    expect(firstDate).toHaveAttribute('aria-invalid', 'true')
+    expect(readServer().appointments.find((item) => item.id === 20)?.status).toBe('confirmed')
+  })
+
   it('итог сохранён: статус с делами курса, запись ушла из «Ждут итога», данные питомца — из карточки', async () => {
     const { user, dialog } = await openOutcome()
     // Текущие данные питомца подставлены из карточки.
-    await vi.waitFor(() => expect(within(dialog).getByLabelText('Порода')).toHaveValue('Золотистый ретривер'))
+    await waitFor(() => expect(within(dialog).getByLabelText('Порода')).toHaveValue('Золотистый ретривер'))
     await user.type(within(dialog).getByLabelText('Заключение'), 'Отит правого уха')
     await user.selectOptions(within(dialog).getByLabelText('Статус ухода'), 'На лечении')
     await user.click(within(dialog).getByRole('button', { name: 'Добавить рецепт' }))

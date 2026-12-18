@@ -1,4 +1,4 @@
-import { Building2, ClipboardList, House, Inbox, NotebookText, Route, Stethoscope, type LucideIcon } from 'lucide-react'
+import { Building2, ClipboardList, House, Inbox, MapPin, NotebookText, Route, Stethoscope, type LucideIcon } from 'lucide-react'
 import type { Role } from '../api/schema'
 import type { Tone } from '../lib/labels'
 
@@ -19,6 +19,7 @@ export const navigation: Record<Role, NavItem[]> = {
     { to: '/course', label: 'Курс лечения', shortLabel: 'Курс', icon: Route, tone: 'sky' },
     { to: '/history', label: 'История', shortLabel: 'История', icon: NotebookText, tone: 'butter' },
     { to: '/appointments', label: 'Записи к врачу', shortLabel: 'Записи', icon: ClipboardList, tone: 'lilac' },
+    { to: '/clinics', label: 'Клиники', shortLabel: 'Клиники', icon: MapPin, tone: 'coral' },
   ],
   clinic: [
     { to: '/clinic/appointments', label: 'Записи', shortLabel: 'Записи', icon: ClipboardList, tone: 'lilac' },

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { NETWORK, SERVER_UNAVAILABLE } from '../test/texts'
 import { errorMessage, sessionReasonMessage, validationMessages } from './error-messages'
 import { ApiError, NetworkError } from './errors'
 
@@ -13,16 +14,15 @@ describe('errorMessage', () => {
     ['change-password', 400, 'Неверный текущий пароль.'],
     ['recovery-code', 400, 'Неверный текущий пароль.'],
     ['register', 422, 'Проверьте поля формы.'],
-    ['profile', 404, 'Что-то пошло не так. Попробуйте ещё раз.'],
+    ['register', 404, 'Что-то пошло не так. Попробуйте ещё раз.'],
   ] as const)('%s · %i → %s', (context, status, text) => {
     expect(errorMessage(failed(status), context)).toBe(text)
   })
 
   it('сеть и сбой сервера — общие тексты в любом контексте', () => {
-    const network = 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.'
-    expect(errorMessage(new NetworkError(), 'login')).toBe(network)
-    expect(errorMessage(new TypeError('Failed to fetch'))).toBe(network)
-    expect(errorMessage(failed(503), 'login')).toBe('Сервис временно недоступен. Попробуйте через несколько минут.')
+    expect(errorMessage(new NetworkError(), 'login')).toBe(NETWORK)
+    expect(errorMessage(new TypeError('Failed to fetch'))).toBe(NETWORK)
+    expect(errorMessage(failed(503), 'login')).toBe(SERVER_UNAVAILABLE)
   })
 
   it.each([
@@ -80,6 +80,10 @@ it('тексты клиентских проверок форм', () => {
     slotTaken: 'Это время только что заняли. Выберите другое.',
     clinicComment: 'Напишите владельцу, почему запись отменена',
     dateRange: '«По» — не раньше «С»',
+    dateBeforeToday: 'Дата — не раньше сегодняшнего дня',
+    yearAhead: 'Не дальше чем на год вперёд',
+    timePast: 'Это время уже прошло',
+    repeatDays: 'Повтор — от 1 до 365 дней',
   })
 })
 

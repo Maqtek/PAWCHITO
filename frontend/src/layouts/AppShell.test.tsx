@@ -7,6 +7,7 @@ import { queryKeys } from '../api/queries'
 import { server } from '../mocks/node'
 import { loginMockAs, readMockCookie } from '../mocks/session'
 import { renderWithProviders } from '../test/render'
+import { LOGOUT_PENDING_KEY, SELECTED_PET_KEY } from '../test/storage-keys'
 import { AppShell } from './AppShell'
 
 function renderShell() {
@@ -24,7 +25,7 @@ function renderShell() {
 }
 
 describe('AppShell', () => {
-  it('владелец: пять разделов, переключатель питомцев, уведомления', async () => {
+  it('владелец: пять разделов и «Клиники», переключатель питомцев, уведомления', async () => {
     renderShell()
     const nav = await screen.findByRole('navigation', { name: 'Разделы' })
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
@@ -33,6 +34,7 @@ describe('AppShell', () => {
       'Курс лечения',
       'История',
       'Записи к врачу',
+      'Клиники',
     ])
     expect(within(nav).getByRole('link', { name: 'Главная' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('button', { name: 'Питомец: Майло. Сменить питомца' })).toBeInTheDocument()
@@ -55,7 +57,7 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('button', { name: 'Кошка Барсик' }))
 
     expect(screen.getByRole('button', { name: 'Питомец: Барсик. Сменить питомца' })).toBeInTheDocument()
-    expect(localStorage.getItem('pawchito:selected-pet-id')).toBe('11')
+    expect(localStorage.getItem(SELECTED_PET_KEY)).toBe('11')
   })
 
   it('имя кнопки меню пользователя начинается с видимого текста (WCAG 2.5.3)', async () => {
@@ -67,8 +69,28 @@ describe('AppShell', () => {
     expect(screen.getByRole('button', { name: 'Меню пользователя: Анна Смирнова' })).toHaveTextContent('АС')
   })
 
+  it('аккаунт клиники без имени (full_name: null в UserOut бэкенда): вместо имени email, кабинет не падает', async () => {
+    loginMockAs('clinic')
+    server.use(
+      http.get('*/api/users/me', () =>
+        HttpResponse.json({
+          id: 3,
+          email: 'clinic@example.com',
+          role: 'clinic',
+          full_name: null,
+          must_change_password: false,
+        }),
+      ),
+    )
+    renderShell()
+
+    const desktop = await screen.findByRole('button', { name: 'clinic@example.com, Клиника — меню пользователя' })
+    expect(desktop).toHaveTextContent('clinic@example.com')
+    expect(screen.getByRole('button', { name: 'Меню пользователя: clinic@example.com' })).toHaveTextContent('CL')
+  })
+
   it('выход: экран входа, токен сброшен, моки в гостя, выбор питомца забыт', async () => {
-    localStorage.setItem('pawchito:selected-pet-id', '11')
+    localStorage.setItem(SELECTED_PET_KEY, '11')
     const { user } = renderShell()
     const [menu] = await screen.findAllByRole('button', { name: /меню пользователя/i })
     expect(getAccessToken()).not.toBeNull()
@@ -78,8 +100,8 @@ describe('AppShell', () => {
     expect(await screen.findByText('Экран входа')).toBeInTheDocument()
     expect(getAccessToken()).toBeNull()
     expect(readMockCookie()).toBeNull()
-    expect(localStorage.getItem('pawchito:selected-pet-id')).toBeNull()
-    expect(localStorage.getItem('pawchito:logout-pending')).toBeNull()
+    expect(localStorage.getItem(SELECTED_PET_KEY)).toBeNull()
+    expect(localStorage.getItem(LOGOUT_PENDING_KEY)).toBeNull()
   })
 
   it('ошибка загрузки питомцев: ни переключателя, ни «Добавить питомца»', async () => {
@@ -105,7 +127,7 @@ describe('AppShell', () => {
 
   it('выход без сети: экран входа, метка «выход не завершён», выбор питомца забыт', async () => {
     server.use(http.post('*/api/auth/logout', () => HttpResponse.error()))
-    localStorage.setItem('pawchito:selected-pet-id', '11')
+    localStorage.setItem(SELECTED_PET_KEY, '11')
     const { user } = renderShell()
     const [menu] = await screen.findAllByRole('button', { name: /меню пользователя/i })
     await user.click(menu)
@@ -113,7 +135,7 @@ describe('AppShell', () => {
 
     expect(await screen.findByText('Экран входа')).toBeInTheDocument()
     expect(getAccessToken()).toBeNull()
-    expect(localStorage.getItem('pawchito:logout-pending')).toBe('1')
-    expect(localStorage.getItem('pawchito:selected-pet-id')).toBeNull()
+    expect(localStorage.getItem(LOGOUT_PENDING_KEY)).toBe('1')
+    expect(localStorage.getItem(SELECTED_PET_KEY)).toBeNull()
   })
 })

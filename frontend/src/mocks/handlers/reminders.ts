@@ -1,0 +1,179 @@
+import { http, HttpResponse } from 'msw'
+import type { Prescription, ReminderCreate, ReminderStatus } from '../../api/schema'
+import { addDays, moscowDateTime, moscowLocal, toMoscowString } from '../../lib/dates'
+import { authorizeOwner, byDueAt, courseProgress, findPet } from '../access'
+import {
+  conflict,
+  forbidden,
+  notFound,
+  queryError,
+  readBody,
+  readDateRange,
+  readStatus,
+  validateBody,
+} from '../http-utils'
+import { categoryError, dueAtError, reminderTitleError, repeatError } from '../reminder-validation'
+import {
+  newCustomReminder,
+  readServer,
+  toReminder,
+  updateServer,
+  type MockReminder,
+  type MockServerState,
+} from '../server-state'
+
+const STATUSES: readonly ReminderStatus[] = ['pending', 'done', 'skipped']
+
+/** Рецепт из итога приёма своего питомца, в том числе архивного; чужой — как несуществующий. */
+function ownPrescription(state: MockServerState, ownerId: number, rawId: unknown): Prescription | undefined {
+  const id = Number(rawId)
+  for (const appointment of state.appointments) {
+    const prescription = appointment.outcome?.prescriptions.find((item) => item.id === id)
+    if (prescription) return findPet(state, ownerId, appointment.pet_id) ? prescription : undefined
+  }
+  return undefined
+}
+
+/** Дело питомца владельца; чужое — как несуществующее, 404. */
+function ownReminder(state: MockServerState, ownerId: number, rawId: unknown): MockReminder | undefined {
+  const id = Number(rawId)
+  const reminder = state.reminders.find((item) => item.id === id)
+  return reminder && findPet(state, ownerId, reminder.pet_id) ? reminder : undefined
+}
+
+/**
+ * Отметка дела (Р-61): только «Запланировано» и только наступившего дня по Москве. Следующее дело серии — на плановую
+ * дату + интервал, в то же время, даже если и оно уже прошло.
+ */
+function mark(status: Exclude<ReminderStatus, 'pending'>) {
+  return ({ request, params }: { request: Request; params: Record<string, unknown> }) =>
+    updateServer((state) => {
+      const account = authorizeOwner(state, request)
+      if (account instanceof Response) return account
+      const reminder = ownReminder(state, account.id, params.id)
+      if (!reminder) return notFound('Дело не найдено')
+      if (reminder.status !== 'pending') return conflict('Дело уже отмечено')
+      const now = new Date()
+      const { date, time } = moscowLocal(new Date(reminder.due_at))
+      if (date > moscowLocal(now).date) return conflict('Дело ещё не наступило')
+      reminder.status = status
+      reminder.done_at = toMoscowString(now)
+      let next: MockReminder | null = null
+      if (reminder.source === 'custom' && reminder.repeat_interval_days !== null) {
+        next = {
+          ...reminder,
+          id: state.nextReminderId,
+          due_at: moscowDateTime(addDays(date, reminder.repeat_interval_days), time),
+          status: 'pending',
+          done_at: null,
+          series_id: reminder.series_id ?? reminder.id,
+        }
+        state.nextReminderId += 1
+        state.reminders.push(next)
+      }
+      return HttpResponse.json({ reminder: toReminder(reminder, now), next: next && toReminder(next, now) })
+    })
+}
+
+// Как у бэкенда: доступ (401/403), тело или параметры (422), поиск (404), источник (403), статус (409).
+export const reminderHandlers = [
+  http.get('*/api/reminders', ({ request }) => {
+    const state = readServer()
+    const account = authorizeOwner(state, request)
+    if (account instanceof Response) return account
+    const query = new URL(request.url).searchParams
+    const rawPet = query.get('pet_id')
+    const pet = rawPet === null ? null : findPet(state, account.id, rawPet)
+    // Фильтр, а не путь: чужой питомец и чужой рецепт — 422, как vet_id у клиники (Р-60).
+    if (pet === undefined) return queryError('pet_id', 'Питомец не найден')
+    const rawPrescription = query.get('prescription_id')
+    const prescription = rawPrescription === null ? null : ownPrescription(state, account.id, rawPrescription)
+    if (prescription === undefined) return queryError('prescription_id', 'Рецепт не найден')
+    const status = readStatus(query, STATUSES)
+    if (status instanceof Response) return status
+    const period = readDateRange(query)
+    if (period instanceof Response) return period
+    const { from, to } = period
+    if (from !== null && to !== null && to < from) return queryError('date_to', 'Дата «по» раньше даты «с»')
+
+    const now = new Date()
+    const list = state.reminders.filter((item) => {
+      if (!findPet(state, account.id, item.pet_id)) return false
+      if (pet && item.pet_id !== pet.id) return false
+      if (prescription && item.prescription_id !== prescription.id) return false
+      if (status !== null && item.status !== status) return false
+      const day = moscowLocal(new Date(item.due_at)).date
+      return (from === null || day >= from) && (to === null || day <= to)
+    })
+    return HttpResponse.json(list.sort(byDueAt).map((item) => toReminder(item, now)))
+  }),
+
+  http.post('*/api/reminders', async ({ request }) => {
+    const raw = await readBody(request)
+    return updateServer((state) => {
+      const account = authorizeOwner(state, request)
+      if (account instanceof Response) return account
+      const now = new Date()
+      const found = typeof raw.pet_id === 'number' ? findPet(state, account.id, raw.pet_id) : undefined
+      const pet = found?.archived_at === null ? found : undefined
+      const invalid = validateBody({
+        // Ссылка в теле: чужой, архивный и несуществующий питомец — одно и то же 422 (Р-59).
+        pet_id: pet ? null : 'Питомец не найден или в архиве',
+        title: reminderTitleError(raw.title),
+        due_at: dueAtError(raw.due_at, now),
+        category: raw.category === undefined ? null : categoryError(raw.category),
+        repeat_interval_days: raw.repeat_interval_days === undefined ? null : repeatError(raw.repeat_interval_days),
+      })
+      if (invalid) return invalid
+      if (!pet) throw new Error('pet_id прошёл проверку, но не найден')
+      const body = raw as ReminderCreate
+      const reminder = newCustomReminder({
+        id: state.nextReminderId,
+        pet_id: pet.id,
+        title: body.title.trim(),
+        category: body.category ?? 'routine',
+        due_at: toMoscowString(new Date(body.due_at)),
+        repeat_interval_days: body.repeat_interval_days ?? null,
+      })
+      state.nextReminderId += 1
+      state.reminders.push(reminder)
+      return HttpResponse.json(toReminder(reminder, now), { status: 201 })
+    })
+  }),
+
+  http.post('*/api/reminders/:id/done', mark('done')),
+  http.post('*/api/reminders/:id/skip', mark('skipped')),
+
+  http.delete('*/api/reminders/:id', ({ request, params }) =>
+    updateServer((state) => {
+      const account = authorizeOwner(state, request)
+      if (account instanceof Response) return account
+      const reminder = ownReminder(state, account.id, params.id)
+      if (!reminder) return notFound('Дело не найдено')
+      if (reminder.source === 'prescription') return forbidden('Дела курса не удаляются')
+      // Отметка окончательная: отмеченное дело остаётся в истории (Р-62).
+      if (reminder.status !== 'pending') return conflict('Отмеченное дело не удаляется')
+      // Запланированное в серии одно — следующее создаётся при отметке; удаляем и его, и всё запланированное после.
+      state.reminders = state.reminders.filter(
+        (item) =>
+          item.id !== reminder.id &&
+          !(
+            reminder.series_id !== null &&
+            item.series_id === reminder.series_id &&
+            item.status === 'pending' &&
+            Date.parse(item.due_at) > Date.parse(reminder.due_at)
+          ),
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  ),
+
+  http.get('*/api/prescriptions/:id/progress', ({ request, params }) => {
+    const state = readServer()
+    const account = authorizeOwner(state, request)
+    if (account instanceof Response) return account
+    const prescription = ownPrescription(state, account.id, params.id)
+    if (!prescription) return notFound('Рецепт не найден')
+    return HttpResponse.json({ prescription_id: prescription.id, ...courseProgress(state, prescription.id) })
+  }),
+]

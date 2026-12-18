@@ -1,0 +1,111 @@
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { remindersQuery } from '../../api/queries'
+import type { Reminder } from '../../api/schema'
+import { Badge, Button, LoadError, ProgressBar, SectionCard, Spinner, linkClass } from '../../components/ui'
+import { formatDayDate, formatDays, formatShortDate, formatTime } from '../../lib/format'
+import { groupBy } from '../../lib/group-by'
+import { reminderStatusLabel, reminderStatusTone } from '../../lib/labels'
+import { dueDay, formatDue } from '../calendar/due'
+import { courseTitle, progressText, type Course } from './course'
+import { MarkActions } from './MarkActions'
+import { canMark } from './reminder-actions'
+import { useReminderMarking } from './useReminderMarking'
+
+interface ActiveCourseProps {
+  course: Course
+  today: string
+  onStatus: (message: string) => void
+}
+
+/**
+ * Активный курс (Р-63): прогресс и дни с дозами. Прошедшие дни, где всё отмечено, скрыты под кнопкой — курс бывает
+ * до 90 дней по 6 доз.
+ */
+export function ActiveCourse({ course, today, onStatus }: ActiveCourseProps) {
+  const { prescription, appointment, lastDay } = course
+  const reminders = useQuery(remindersQuery({ prescription_id: prescription.id }))
+  const [showPast, setShowPast] = useState(false)
+  // После отметки кнопки дозы пропадают — фокус переходит на дни курса, а не на body.
+  const { listRef: daysRef, marked, skip, skipModal } = useReminderMarking<HTMLDivElement>(today, onStatus)
+
+  const title = courseTitle(prescription)
+
+  function days() {
+    if (reminders.isPending) return <Spinner label="Загружаем дни курса" />
+    if (!reminders.data) return <LoadError title="Не удалось загрузить дни курса" onRetry={() => void reminders.refetch()} />
+    const all = reminders.data
+    const count = (status: Reminder['status']) => all.filter((item) => item.status === status).length
+    const progress = { total: all.length, done: count('done'), skipped: count('skipped') }
+    // Показываем с сегодняшнего дня или с первой неотмеченной дозы, если она раньше.
+    const firstPending = all.find((item) => item.status === 'pending')
+    const from = firstPending && dueDay(firstPending.due_at) < today ? dueDay(firstPending.due_at) : today
+    // Дни курса с дозами по порядку.
+    const grouped = groupBy(all, (dose) => dueDay(dose.due_at))
+    const past = grouped.filter(([day]) => day < from)
+    const visible = showPast ? grouped : grouped.filter(([day]) => day >= from)
+    return (
+      <>
+        <p className="text-sm font-bold">{progressText(progress)}</p>
+        <ProgressBar className="mt-2" value={progress.done} max={progress.total} label={`Прогресс курса: ${progressText(progress)}`} />
+        {past.length > 0 && !showPast && (
+          <Button className="mt-4" variant="secondary" size="sm" onClick={() => setShowPast(true)}>
+            Показать прошедшие дни ({past.length})
+          </Button>
+        )}
+        <ol className="mt-4 flex flex-col gap-2">
+          {visible.map(([day, doses]) => (
+            <li key={day} className="rounded-xl border border-line p-3">
+              <p className="text-sm font-bold first-letter:uppercase">
+                {formatDayDate(day)}
+                {day === today && ' · сегодня'}
+              </p>
+              <ul className="mt-2 flex flex-col gap-2">
+                {doses.map((dose) => (
+                  <li key={dose.id} className="flex flex-wrap items-center gap-2">
+                    <span className="w-12 font-bold tabular-nums">{formatTime(dose.due_at)}</span>
+                    {dose.is_overdue && <Badge tone="coral">Просрочено</Badge>}
+                    {canMark(dose, today) ? (
+                      <MarkActions
+                        reminder={dose}
+                        label={`${title}, ${formatDue(dose.due_at, today)}`}
+                        onStatus={onStatus}
+                        onDone={marked}
+                        onSkip={() => skip(dose)}
+                      />
+                    ) : (
+                      <Badge tone={reminderStatusTone[dose.status]}>{reminderStatusLabel[dose.status]}</Badge>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <SectionCard title={title}>
+        <p className="mt-1 text-sm text-ink-muted">
+          {prescription.times.join(', ')} · {formatDays(prescription.duration_days)} · с{' '}
+          {formatShortDate(prescription.start_date)} по {formatShortDate(lastDay)}
+        </p>
+        <p className="text-sm text-ink-muted">
+          Назначил {appointment.vet.full_name}, {appointment.clinic.name} ·{' '}
+          <Link to={`/appointments/${appointment.id}`} className={linkClass}>
+            Итог приёма
+          </Link>
+        </p>
+        {/* tabIndex -1: сюда уходит фокус, когда кнопки отмеченной дозы пропали. */}
+        <div ref={daysRef} tabIndex={-1} className="mt-4 outline-none">
+          {days()}
+        </div>
+      </SectionCard>
+      {skipModal}
+    </>
+  )
+}

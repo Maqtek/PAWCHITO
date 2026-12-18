@@ -4,6 +4,8 @@
 Локально читаются из ../.env (корень) или .env (папка backend).
 """
 
+from pathlib import Path
+
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -22,6 +24,7 @@ class Settings(BaseSettings):
     log_retention_days: int = 14
 
     timezone: str = "Europe/Moscow"
+    media_dir: Path = Path("media")
 
     # Секрет подписи JWT. Значения по умолчанию нет: без него приложение не стартует.
     jwt_secret: SecretStr = Field(min_length=32)

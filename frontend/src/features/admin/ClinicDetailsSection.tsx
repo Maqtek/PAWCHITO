@@ -1,7 +1,8 @@
-import { Pencil } from 'lucide-react'
+import { MapPinOff, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import type { AdminClinic } from '../../api/schema'
 import { Button, Card } from '../../components/ui'
+import { ClinicMap } from '../map'
 import { ClinicFormModal } from './ClinicFormModal'
 import { formatPhone, formatWorkDays } from './clinic-format'
 
@@ -38,6 +39,19 @@ export function ClinicDetailsSection({
         <dt className="text-sm text-ink-muted">Рабочие дни</dt>
         <dd className="font-bold">{formatWorkDays(clinic.work_days)}</dd>
       </dl>
+      {clinic.location !== null ? (
+        <ClinicMap
+          clinics={[clinic]}
+          label="Клиника на карте"
+          className="mt-5 h-48 sm:h-56"
+          renderPopup={() => <strong>{clinic.name}</strong>}
+        />
+      ) : (
+        <p className="mt-5 flex items-center gap-2 text-sm font-bold text-ink-muted">
+          <MapPinOff aria-hidden className="size-4" />
+          Точка не задана
+        </p>
+      )}
       <ClinicFormModal
         open={editing}
         clinic={clinic}
