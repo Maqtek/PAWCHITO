@@ -159,10 +159,7 @@ def test_calendar_compares_vaccine_names_with_unicode_case_rules(db: Session) ->
     assert view is not None
     assert "lower((later.name)::text)" not in view
     normalized_view = view.replace('"', "")
-    assert (
-        "COLLATE pg_unicode_fast" in normalized_view
-        or "COLLATE und-x-icu" in normalized_view
-    )
+    assert "COLLATE pg_unicode_fast" in normalized_view or "COLLATE und-x-icu" in normalized_view
     # то самое сравнение из представления — на данных с сортировкой C, как на базе с локалью C
     collation = "pg_unicode_fast" if "pg_unicode_fast" in view else "und-x-icu"
     same = db.scalar(
