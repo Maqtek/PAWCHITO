@@ -4683,6 +4683,16 @@
             "type": "array",
             "title": "Work Days"
           },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "archived_at": {
             "anyOf": [
               {
@@ -4720,6 +4730,7 @@
           "opens_at",
           "closes_at",
           "work_days",
+          "location",
           "archived_at",
           "account"
         ],
@@ -5376,6 +5387,16 @@
             },
             "type": "array",
             "title": "Work Days"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -5422,6 +5443,16 @@
             },
             "type": "array",
             "title": "Work Days"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -5432,7 +5463,8 @@
           "phone",
           "opens_at",
           "closes_at",
-          "work_days"
+          "work_days",
+          "location"
         ],
         "title": "ClinicOut"
       },
@@ -5611,11 +5643,21 @@
               }
             ],
             "title": "Work Days"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "title": "ClinicUpdate",
-        "description": "PATCH /admin/clinics/{id}: только присланные поля; порядок часов проверяет сервис —\nпо итоговым значениям, новое плюс сохранённое (Р-34)."
+        "description": "PATCH /admin/clinics/{id}: только присланные поля; порядок часов проверяет сервис —\nпо итоговым значениям, новое плюс сохранённое (Р-34).\n\nЯвный null — 422 во всех полях, кроме location: там null убирает точку с карты (Р-67)."
       },
       "ConditionCreate": {
         "properties": {
@@ -5872,6 +5914,29 @@
         ],
         "title": "Level",
         "description": "Аппетит и энергия: снижен / норма / повышен."
+      },
+      "Location": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "Location",
+        "description": "Точка клиники на карте, градусы WGS 84 (Р-67): {\"lat\": 55.751244, \"lng\": 37.618423}."
       },
       "LoginIn": {
         "properties": {

@@ -1009,6 +1009,7 @@ export interface components {
             closes_at: string;
             /** Work Days */
             work_days: number[];
+            location: components["schemas"]["Location"] | null;
             /** Archived At */
             archived_at: string | null;
             account: components["schemas"]["ClinicAccountOut"] | null;
@@ -1253,6 +1254,7 @@ export interface components {
             closes_at: string;
             /** Work Days */
             work_days: number[];
+            location?: components["schemas"]["Location"] | null;
         };
         /** ClinicOut */
         ClinicOut: {
@@ -1270,6 +1272,7 @@ export interface components {
             closes_at: string;
             /** Work Days */
             work_days: number[];
+            location: components["schemas"]["Location"] | null;
         };
         /**
          * ClinicPasswordResetOut
@@ -1308,6 +1311,8 @@ export interface components {
          * ClinicUpdate
          * @description PATCH /admin/clinics/{id}: только присланные поля; порядок часов проверяет сервис —
          *     по итоговым значениям, новое плюс сохранённое (Р-34).
+         *
+         *     Явный null — 422 во всех полях, кроме location: там null убирает точку с карты (Р-67).
          */
         ClinicUpdate: {
             /** Name */
@@ -1322,6 +1327,7 @@ export interface components {
             closes_at?: string | null;
             /** Work Days */
             work_days?: number[] | null;
+            location?: components["schemas"]["Location"] | null;
         };
         /** ConditionCreate */
         ConditionCreate: {
@@ -1413,6 +1419,16 @@ export interface components {
          * @enum {string}
          */
         Level: "low" | "normal" | "high";
+        /**
+         * Location
+         * @description Точка клиники на карте, градусы WGS 84 (Р-67): {"lat": 55.751244, "lng": 37.618423}.
+         */
+        Location: {
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+        };
         /** LoginIn */
         LoginIn: {
             /** Email */

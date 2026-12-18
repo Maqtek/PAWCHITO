@@ -3,7 +3,7 @@
 from datetime import datetime, time
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.schemas.fields import (
@@ -18,6 +18,17 @@ from app.schemas.fields import (
 )
 from app.schemas.user import UserOut
 
+# Числа строго: строки "55.7" и true/false не проходят; NaN и бесконечность — тоже
+Latitude = Annotated[float, Field(strict=True, ge=-90, le=90, allow_inf_nan=False)]
+Longitude = Annotated[float, Field(strict=True, ge=-180, le=180, allow_inf_nan=False)]
+
+
+class Location(BaseModel):
+    """Точка клиники на карте, градусы WGS 84 (Р-67): {"lat": 55.751244, "lng": 37.618423}."""
+
+    lat: Latitude
+    lng: Longitude
+
 
 class ClinicIn(BaseModel):
     """POST /admin/clinics."""
@@ -28,6 +39,7 @@ class ClinicIn(BaseModel):
     opens_at: HalfHour
     closes_at: HalfHour
     work_days: WorkDays
+    location: Location | None = None  # необязательно: точку можно поставить позже
 
     @field_validator("closes_at")
     @classmethod
@@ -42,6 +54,8 @@ class ClinicIn(BaseModel):
 class ClinicUpdate(BaseModel):
     """PATCH /admin/clinics/{id}: только присланные поля; порядок часов проверяет сервис —
     по итоговым значениям, новое плюс сохранённое (Р-34).
+
+    Явный null — 422 во всех полях, кроме location: там null убирает точку с карты (Р-67).
     """
 
     name: Annotated[ClinicName | None, NotNull] = None
@@ -50,6 +64,7 @@ class ClinicUpdate(BaseModel):
     opens_at: Annotated[HalfHour | None, NotNull] = None
     closes_at: Annotated[HalfHour | None, NotNull] = None
     work_days: Annotated[WorkDays | None, NotNull] = None
+    location: Location | None = None
 
 
 class ClinicAccountOut(BaseModel):
@@ -70,6 +85,7 @@ class ClinicOut(BaseModel):
     opens_at: TimeOut
     closes_at: TimeOut
     work_days: list[int]
+    location: Location | None  # null — точка не задана, клиники нет на карте
 
 
 class AdminClinicOut(ClinicOut):

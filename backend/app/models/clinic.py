@@ -1,9 +1,9 @@
-"""Клиника: часы работы, рабочие дни, аккаунт, скрытие (этап 3)."""
+"""Клиника: часы работы, рабочие дни, аккаунт, скрытие (этап 3), точка на карте (Р-67)."""
 
 from datetime import time
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, ForeignKey, SmallInteger
+from sqlalchemy import CheckConstraint, Double, ForeignKey, SmallInteger
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -33,6 +33,13 @@ class Clinic(IdMixin, ArchivedMixin, CreatedAtMixin, Base):
             "cardinality(work_days) BETWEEN 1 AND 7 AND work_days <@ '{1,2,3,4,5,6,7}'",
             name="work_days",
         ),
+        # точка на карте: обе координаты или ни одной, градусы WGS 84 (Р-67)
+        CheckConstraint(
+            "(latitude IS NULL) = (longitude IS NULL) "
+            "AND (latitude IS NULL OR latitude BETWEEN -90 AND 90) "
+            "AND (longitude IS NULL OR longitude BETWEEN -180 AND 180)",
+            name="location",
+        ),
     )
 
     name: Mapped[str]
@@ -41,6 +48,9 @@ class Clinic(IdMixin, ArchivedMixin, CreatedAtMixin, Base):
     opens_at: Mapped[time]
     closes_at: Mapped[time]
     work_days: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger))
+    # точку ставит администратор; NULL — клиники нет на карте, но она есть в списке и записи
+    latitude: Mapped[float | None] = mapped_column(Double)
+    longitude: Mapped[float | None] = mapped_column(Double)
     # аккаунт клиники; NULL — администратор ещё не создал. Один аккаунт на клинику
     user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), unique=True
@@ -51,3 +61,16 @@ class Clinic(IdMixin, ArchivedMixin, CreatedAtMixin, Base):
     def works_on(self, iso_weekday: int) -> bool:
         """Работает ли клиника в этот день недели (date.isoweekday())."""
         return iso_weekday in self.work_days
+
+    @property
+    def location(self) -> dict[str, float] | None:
+        """Точка для API — одно поле Location, а не два числа (Р-67)."""
+        if self.latitude is None or self.longitude is None:
+            return None
+        return {"lat": self.latitude, "lng": self.longitude}
+
+    @location.setter
+    def location(self, value: dict[str, float] | None) -> None:
+        """None убирает точку; половину точки задать нельзя."""
+        self.latitude = None if value is None else value["lat"]
+        self.longitude = None if value is None else value["lng"]
