@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
+import { mocksEnabled } from '../mocks/enabled'
 import { api } from './client'
 import { ApiError } from './errors'
 import type { AppointmentStatus, ReminderStatus } from './schema'
@@ -32,6 +33,7 @@ export const queryKeys = {
   bookingClinics: ['booking', 'clinics'] as const,
   // Под ['booking', 'clinics']: перечитывание списка клиник задевает и карточку.
   bookingClinic: (clinicId: number) => ['booking', 'clinics', clinicId] as const,
+  clinicCardVets: (clinicId: number) => ['booking', 'clinics', clinicId, 'card-vets'] as const,
   bookingVets: (clinicId: number) => ['booking', 'clinics', clinicId, 'vets'] as const,
   slots: (vetId: number, date: string) => ['booking', 'slots', vetId, date] as const,
   // Слоты всех врачей и дат: новая запись занимает время, отмена освобождает.
@@ -172,6 +174,20 @@ export const bookingClinicQuery = (clinicId: number) =>
   queryOptions({
     queryKey: queryKeys.bookingClinic(clinicId),
     queryFn: () => unwrap(api.GET('/clinics/{clinic_id}', { params: { path: { clinic_id: clinicId } } })),
+  })
+
+// Карточке нужны и врачи в отпуске (#201). Контракт 1.12 пока исключает их.
+// Только MSW получает дополнительный заголовок. Кеш мастера записи остаётся отдельным.
+export const clinicCardVetsQuery = (clinicId: number) =>
+  queryOptions({
+    queryKey: queryKeys.clinicCardVets(clinicId),
+    queryFn: () =>
+      unwrap(
+        api.GET('/clinics/{clinic_id}/vets', {
+          params: { path: { clinic_id: clinicId } },
+          headers: mocksEnabled || import.meta.env.MODE === 'test' ? { 'X-Mock-Clinic-Card': '1' } : {},
+        }),
+      ),
   })
 
 /** Врачи клиники, к которым можно записаться: без отпуска и архива. */

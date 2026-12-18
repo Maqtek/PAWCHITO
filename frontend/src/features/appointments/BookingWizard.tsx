@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../../api/client'
 import { validationMessages } from '../../api/error-messages'
 import { ApiError } from '../../api/errors'
@@ -60,27 +61,38 @@ interface BookingWizardProps {
 export function BookingWizard({ pets, selectedPetId, onBooked }: BookingWizardProps) {
   const queryClient = useQueryClient()
   const [today] = useState(() => moscowIsoDate(new Date()))
-  const [step, setStep] = useState<Step>('clinic')
-  const [clinic, setClinic] = useState<Clinic>()
-  const [vet, setVet] = useState<Vet>()
-  const [date, setDate] = useState(today)
+  const [params, setParams] = useSearchParams()
+  const { data: clinics, isPending, refetch } = useQuery(bookingClinicsQuery)
+  // Р-68: в адресе может быть устаревший ID. Выбирать можно только из активных клиник.
+  const ids = params.getAll('clinic')
+  const clinic = ids.length === 1 ? clinics?.find((item) => String(item.id) === ids[0]) : undefined
+  const [pickedVet, setVet] = useState<Vet>()
+  const vet = pickedVet?.clinic_id === clinic?.id ? pickedVet : undefined
+  const [date, setDate] = useState<string>()
   const [slot, setSlot] = useState<Slot>()
-  // Причина возврата на шаг времени: слот заняли, пока владелец заполнял причину.
   const [timeNotice, setTimeNotice] = useState('')
+  const step: Step = !clinic ? 'clinic' : !vet ? 'vet' : !slot ? 'time' : 'details'
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const moved = useRef(false)
+  const previousStep = useRef(step)
 
-  // Фокус — на заголовок нового шага: кнопка, которой перешли, пропала вместе со старым шагом.
   useEffect(() => {
-    if (!moved.current) return
-    moved.current = false
-    headingRef.current?.focus()
+    if (previousStep.current !== step) headingRef.current?.focus()
+    previousStep.current = step
   }, [step])
 
-  function go(next: Step) {
-    moved.current = true
-    setStep(next)
+  function changeClinic(next?: Clinic) {
+    const search = new URLSearchParams(params)
+    if (next) search.set('clinic', String(next.id))
+    else search.delete('clinic')
+    setParams(search, { replace: true })
+    setVet(undefined)
+    setSlot(undefined)
+    setDate(undefined)
+    setTimeNotice('')
   }
+
+  if (isPending) return <Spinner label="Загружаем клиники" />
+  if (!clinics) return <LoadError title="Не удалось загрузить клиники" onRetry={() => void refetch()} />
 
   const index = STEPS.findIndex((item) => item.id === step)
 
@@ -100,26 +112,15 @@ export function BookingWizard({ pets, selectedPetId, onBooked }: BookingWizardPr
       <h2 ref={headingRef} tabIndex={-1} className="text-lg font-extrabold outline-none">
         Шаг {index + 1} из {STEPS.length}. {STEPS[index].title}
       </h2>
-      {step === 'clinic' && (
-        <ClinicStep
-          onPick={(picked) => {
-            setClinic(picked)
-            setVet(undefined)
-            setSlot(undefined)
-            setDate(firstWorkingDay(picked, today))
-            go('vet')
-          }}
-        />
-      )}
+      {step === 'clinic' && <ClinicStep clinics={clinics} onPick={changeClinic} />}
       {step === 'vet' && clinic && (
         <VetStep
           clinic={clinic}
-          onBack={() => go('clinic')}
+          onBack={() => changeClinic()}
           onPick={(picked) => {
             setVet(picked)
             setSlot(undefined)
             setTimeNotice('')
-            go('time')
           }}
         />
       )}
@@ -128,17 +129,14 @@ export function BookingWizard({ pets, selectedPetId, onBooked }: BookingWizardPr
           clinic={clinic}
           vet={vet}
           today={today}
-          date={date}
+          date={date ?? firstWorkingDay(clinic, today)}
           notice={timeNotice}
           onDate={(next) => {
             setDate(next)
             setTimeNotice('')
           }}
-          onBack={() => go('vet')}
-          onPick={(picked) => {
-            setSlot(picked)
-            go('details')
-          }}
+          onBack={() => setVet(undefined)}
+          onPick={setSlot}
         />
       )}
       {step === 'details' && clinic && vet && slot && (
@@ -148,12 +146,11 @@ export function BookingWizard({ pets, selectedPetId, onBooked }: BookingWizardPr
           slot={slot}
           pets={pets}
           selectedPetId={selectedPetId}
-          onBack={() => go('time')}
+          onBack={() => setSlot(undefined)}
           onConflict={() => {
             setSlot(undefined)
             setTimeNotice(validationMessages.slotTaken)
             refetchAppointments(queryClient)
-            go('time')
           }}
           onBooked={onBooked}
         />
@@ -190,10 +187,7 @@ function BackButton({ onBack, children }: { onBack: () => void; children: ReactN
   )
 }
 
-function ClinicStep({ onPick }: { onPick: (clinic: Clinic) => void }) {
-  const { data: clinics, isPending, refetch } = useQuery(bookingClinicsQuery)
-  if (isPending) return <Spinner label="Загружаем клиники" />
-  if (!clinics) return <LoadError title="Не удалось загрузить клиники" onRetry={() => void refetch()} />
+function ClinicStep({ clinics, onPick }: { clinics: Clinic[]; onPick: (clinic: Clinic) => void }) {
   if (clinics.length === 0) return <EmptyState title="Сейчас нет клиник для записи" description="Загляните позже." />
   return (
     <ul className="flex flex-col gap-3">
