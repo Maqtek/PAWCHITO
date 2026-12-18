@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { MapPinOff, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { adminClinicsQuery } from '../../api/queries'
@@ -7,6 +7,7 @@ import type { AdminClinic } from '../../api/schema'
 import { Button, EmptyState, LoadError, Spinner, Tabs, TextField } from '../../components/ui'
 import { ClinicFormModal } from '../../features/admin/ClinicFormModal'
 import { ClinicListItem } from '../../features/admin/ClinicListItem'
+import { locationOf } from '../../features/map/location'
 import { PageHeader } from '../../layouts/PageHeader'
 
 type View = 'active' | 'archived'
@@ -38,17 +39,24 @@ export function AdminClinicsPage() {
   function content() {
     if (isPending) return <Spinner label="Загружаем клиники" />
     if (!clinics) return <LoadError title="Не удалось загрузить клиники" onRetry={() => void refetch()} />
+    const withoutLocation = clinics.filter((clinic: AdminClinic) => locationOf(clinic) === null).length
     return (
       <div className="flex flex-col gap-4">
-        <Tabs
-          label="Клиники"
-          value={view}
-          onChange={setView}
-          items={[
-            { id: 'active', label: `Активные (${active.length})` },
-            { id: 'archived', label: `Скрытые (${archived.length})` },
-          ]}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Tabs
+            label="Клиники"
+            value={view}
+            onChange={setView}
+            items={[
+              { id: 'active', label: `Активные (${active.length})` },
+              { id: 'archived', label: `Скрытые (${archived.length})` },
+            ]}
+          />
+          <p className="flex items-center gap-2 text-sm font-bold text-ink-muted">
+            <MapPinOff aria-hidden className="size-4" />
+            Всего без точки ({withoutLocation})
+          </p>
+        </div>
         <TextField
           label="Поиск по названию или адресу"
           type="search"

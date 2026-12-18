@@ -62,6 +62,32 @@ async function savePhone(user: ReturnType<typeof renderClinic>['user'], phone: s
 }
 
 describe('AdminClinicPage: данные', () => {
+  it('карта показывает только метку открытой клиники', async () => {
+    renderClinic(2)
+    const map = await screen.findByRole('region', { name: 'Клиника на карте' })
+    expect(within(map).getAllByRole('button')).toHaveLength(1)
+    expect(within(map).getByRole('button', { name: 'Метка: ВетДоктор' })).toBeInTheDocument()
+    expect(screen.queryByText('Точка не задана')).not.toBeInTheDocument()
+  })
+
+  it('нет точки — вместо карты показано «Точка не задана»', async () => {
+    renderClinic(4)
+    expect(await screen.findByText('Точка не задана')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Клиника на карте' })).not.toBeInTheDocument()
+  })
+
+  it('старый ответ API без поля location — карта не отображается', async () => {
+    const state = readServer()
+    const clinic = {
+  ...toAdminClinic(state, state.clinics[0]),
+  location: undefined,
+}
+    server.use(http.get('*/api/admin/clinics/2', () => HttpResponse.json(clinic)))
+    renderClinic(2)
+    expect(await screen.findByText('Точка не задана')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Клиника на карте' })).not.toBeInTheDocument()
+  })
+
   it('название, адрес, телефон, часы, дни; ссылка на все клиники', async () => {
     renderClinic(2)
     expect(await screen.findByRole('heading', { level: 1, name: 'ВетДоктор' })).toBeInTheDocument()

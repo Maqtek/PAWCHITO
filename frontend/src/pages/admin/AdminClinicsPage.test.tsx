@@ -14,6 +14,40 @@ const renderList = () => renderRoute('/admin/clinics')
 
 // Добавление клиники из списка — переход на её страницу со статусом — проверяет AdminClinicPage.test.tsx.
 describe('AdminClinicsPage', () => {
+  it('счётчик и пометка у клиники без точки', async () => {
+    renderList()
+    expect(await screen.findByText('Всего без точки (1)')).toBeInTheDocument()
+    const zoovet = screen.getByRole('link', { name: /Зоовет/ })
+    expect(within(zoovet).getByText('Нет на карте')).toBeInTheDocument()
+    expect(screen.getAllByText('Нет на карте')).toHaveLength(1)
+  })
+
+  it('общий счётчик учитывает скрытые клиники и не зависит от поиска и вкладки', async () => {
+    updateServer((state) => {
+      for (const clinic of state.clinics) {
+        if (clinic.archived_at !== null) clinic.location = null
+      }
+    })
+    const { user } = renderList()
+    const search = await screen.findByLabelText('Поиск по названию или адресу')
+    await user.type(search, 'ВетДоктор')
+    expect(screen.queryByText('Нет на карте')).not.toBeInTheDocument()
+    expect(screen.getByText('Всего без точки (2)')).toBeInTheDocument()
+    await user.clear(search)
+    await user.click(screen.getByRole('tab', { name: 'Скрытые (1)' }))
+    expect(screen.getByText('Всего без точки (2)')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /Айболит/ })).getByText('Нет на карте')).toBeInTheDocument()
+  })
+
+  it('все точки заданы, включая нулевые координаты — счётчик равен нулю', async () => {
+    updateServer((state) => {
+      for (const clinic of state.clinics) clinic.location ??= { lat: 0, lng: 0 }
+    })
+    renderList()
+    expect(await screen.findByText('Всего без точки (0)')).toBeInTheDocument()
+    expect(screen.queryByText('Нет на карте')).not.toBeInTheDocument()
+  })
+
   it('вкладки со счётчиками: по умолчанию активные, скрытые — отдельно', async () => {
     const { user } = renderList()
     expect(await screen.findByRole('tab', { name: 'Активные (3)' })).toHaveAttribute('aria-selected', 'true')
@@ -57,6 +91,7 @@ describe('AdminClinicsPage', () => {
     server.use(http.get('*/api/admin/clinics', () => HttpResponse.json([])))
     renderList()
     expect(await screen.findByText('Клиник пока нет')).toBeInTheDocument()
+    expect(screen.getByText('Всего без точки (0)')).toBeInTheDocument()
   })
 
   it('нет скрытых клиник — пустая вкладка «Скрытые»', async () => {
