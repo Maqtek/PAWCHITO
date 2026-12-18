@@ -22,18 +22,12 @@ class VetRepository(BaseRepository[Vet]):
             stmt = stmt.where(Vet.archived_at.is_(None))
         return self.session.scalars(stmt.order_by(Vet.id)).all()
 
-    def list_bookable(self, clinic_id: int) -> Sequence[Vet]:
-        """Врачи, к которым можно записаться: не в архиве и не в отпуске."""
-        stmt = (
-            select(Vet)
-            .where(
-                Vet.clinic_id == clinic_id,
-                Vet.archived_at.is_(None),
-                Vet.on_vacation.is_(False),
-            )
-            .order_by(Vet.full_name, Vet.id)
-        )
-        return self.session.scalars(stmt).all()
+    def list_for_owner(self, clinic_id: int, *, include_on_vacation: bool = False) -> Sequence[Vet]:
+        """Карточка клиники показывает и врачей в отпуске, мастер записи — только доступных."""
+        stmt = select(Vet).where(Vet.clinic_id == clinic_id, Vet.archived_at.is_(None))
+        if not include_on_vacation:
+            stmt = stmt.where(Vet.on_vacation.is_(False))
+        return self.session.scalars(stmt.order_by(Vet.full_name, Vet.id)).all()
 
     def get_for_clinic(self, vet_id: int, clinic_id: int) -> Vet | None:
         """Врач, только если он из этой клиники (иначе API отдаёт 404, Р-39)."""

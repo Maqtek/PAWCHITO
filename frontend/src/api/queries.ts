@@ -1,5 +1,4 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
-import { mocksEnabled } from '../mocks/enabled'
 import { api } from './client'
 import { ApiError } from './errors'
 import type { AppointmentStatus, ReminderStatus } from './schema'
@@ -178,16 +177,14 @@ export const bookingClinicQuery = (clinicId: number) =>
     queryFn: () => unwrap(api.GET('/clinics/{clinic_id}', { params: { path: { clinic_id: clinicId } } })),
   })
 
-// Карточке нужны и врачи в отпуске (#201). Контракт 1.12 пока исключает их.
-// Только MSW получает дополнительный заголовок. Кеш мастера записи остаётся отдельным.
+/** Карточка показывает и врачей в отпуске. */
 export const clinicCardVetsQuery = (clinicId: number) =>
   queryOptions({
     queryKey: queryKeys.clinicCardVets(clinicId),
     queryFn: () =>
       unwrap(
         api.GET('/clinics/{clinic_id}/vets', {
-          params: { path: { clinic_id: clinicId } },
-          headers: mocksEnabled || import.meta.env.MODE === 'test' ? { 'X-Mock-Clinic-Card': '1' } : {},
+          params: { path: { clinic_id: clinicId }, query: { include_on_vacation: true } },
         }),
       ),
   })

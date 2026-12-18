@@ -2,7 +2,6 @@ from fastapi import APIRouter, HTTPException, status
 from fastapi.exceptions import RequestValidationError
 
 from app.repositories.clinic import ClinicRepository
-from app.repositories.vet import VetRepository
 from app.routers.deps import (
     AppointmentServiceDep,
     BookingNow,
@@ -36,11 +35,17 @@ def get_booking_clinic(clinic_id: int, _: OwnerUser, service: ClinicServiceDep) 
 
 
 @router.get("/{clinic_id}/vets", responses=error_responses(401, 403, 404))
-def list_booking_vets(clinic_id: int, _: OwnerUser, db: DbSession) -> list[VetOut]:
-    clinic = ClinicRepository(db).get(clinic_id)
-    if clinic is None or clinic.is_archived:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Клиника не найдена")
-    return [VetOut.model_validate(vet) for vet in VetRepository(db).list_bookable(clinic_id)]
+def list_booking_vets(
+    clinic_id: int,
+    _: OwnerUser,
+    service: ClinicServiceDep,
+    include_on_vacation: bool = False,
+) -> list[VetOut]:
+    try:
+        vets = service.list_vets_for_owner(clinic_id, include_on_vacation=include_on_vacation)
+    except ClinicNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Клиника не найдена") from None
+    return [VetOut.model_validate(vet) for vet in vets]
 
 
 @router.get("/{clinic_id}/vets/{vet_id}/slots", responses=error_responses(401, 403, 404))
