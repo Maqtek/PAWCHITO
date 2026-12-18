@@ -42,7 +42,7 @@ export function ClinicFormModal({ open, onClose, clinic, onSaved }: ClinicFormMo
 const timeOptions = halfHourOptions.map((time) => ({ value: time, label: time }))
 
 // useForm хранит строки. Пустая строка означает, что точки нет.
-function serializeLocation(point: ClinicLocation | null | undefined): string {
+function serializeLocation(point: ClinicLocation | null): string {
   return point ? `${point.lat},${point.lng}` : ''
 }
 

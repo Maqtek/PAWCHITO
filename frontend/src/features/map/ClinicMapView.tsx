@@ -4,7 +4,7 @@ import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
 import type { ClinicLocation } from '../../api/schema'
 import { cn } from '../../lib/cn'
 import { CITY_ZOOM, CLINIC_ZOOM, markerIcon, TILE_ATTRIBUTION, TILE_REFERRER_POLICY, TILE_URL } from './leaflet-setup'
-import { locationOf, MOSCOW } from './location'
+import { MOSCOW } from './location'
 import type { ClinicMapProps, LocatedClinic } from './types'
 
 /** Масштаб под все метки. Контейнер без размера (скрыт, jsdom) пропускаем: fitBounds посчитал бы масштаб из нулей. */
@@ -33,10 +33,7 @@ function FocusSelected({ selected, markers }: { selected: LocatedClinic | undefi
 export default function ClinicMapView({ clinics, selectedId = null, onSelect, renderPopup, label, className }: ClinicMapProps) {
   const located = useMemo(
     () =>
-      clinics.flatMap((clinic): LocatedClinic[] => {
-        const location = locationOf(clinic)
-        return location ? [{ id: clinic.id, name: clinic.name, location }] : []
-      }),
+      clinics.flatMap(({ id, name, location }): LocatedClinic[] => (location ? [{ id, name, location }] : [])),
     [clinics],
   )
   const points = useMemo(() => located.map((clinic) => clinic.location), [located])

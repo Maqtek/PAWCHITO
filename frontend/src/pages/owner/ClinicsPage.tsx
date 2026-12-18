@@ -7,7 +7,6 @@ import type { Clinic } from '../../api/schema'
 import { Badge, Button, EmptyState, linkClass, LoadError, Spinner } from '../../components/ui'
 import { formatPhone, formatSchedule } from '../../features/admin/clinic-format'
 import { ClinicMap } from '../../features/map'
-import { locationOf } from '../../features/map/location'
 import { PageHeader } from '../../layouts/PageHeader'
 import { cn } from '../../lib/cn'
 
@@ -33,7 +32,7 @@ function ClinicPopup({ clinic }: { clinic: Clinic }) {
 
 function ClinicListCard({ clinic, selected, onShow }: { clinic: Clinic; selected: boolean; onShow: () => void }) {
   const titleId = useId()
-  const located = locationOf(clinic) !== null
+  const located = clinic.location !== null
   return (
     <article
       aria-labelledby={titleId}

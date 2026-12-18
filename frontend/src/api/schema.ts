@@ -67,20 +67,20 @@ export interface components {
       | Generated['TimelinePrescription']
       | Generated['TimelineVaccination']
       | Generated['TimelineObservation']
-    /** Точка клиники на карте, градусы WGS 84 (Р-67). Описана вручную, пока бэкенд не отдаёт location (#195). */
-    Location: { lat: number; lng: number }
+    /** Точка клиники на карте, градусы WGS 84 (Р-67). */
+    Location: Generated['Location']
     /**
      * Клиника: часы ЧЧ:ММ одинаковы для всех рабочих дней; work_days — 1 (понедельник) … 7 (воскресенье).
-     * location необязательно, пока его нет в openapi.json (#195): нет поля — то же, что null, клиники нет на карте.
+     * location: null — точка не задана, клиники нет на карте (Р-67).
      */
-    Clinic: Generated['ClinicOut'] & { location?: components['schemas']['Location'] | null }
+    Clinic: Generated['ClinicOut']
     ClinicAccount: Generated['ClinicAccountOut']
-    /** Клиника в админке; future_appointments_count — столько записей отменит скрытие. location — как у Clinic (до #195). */
-    AdminClinic: Generated['AdminClinicOut'] & { location?: components['schemas']['Location'] | null }
+    /** Клиника в админке; future_appointments_count — столько записей отменит скрытие. */
+    AdminClinic: Generated['AdminClinicOut']
     /** location необязательно: без него клиника создаётся без точки (Р-67). */
-    ClinicCreate: Generated['ClinicIn'] & { location?: components['schemas']['Location'] | null }
+    ClinicCreate: Generated['ClinicIn']
     /** location: null убирает точку — исключение из «явный null — 422» (Р-67). */
-    ClinicUpdate: Generated['ClinicUpdate'] & { location?: components['schemas']['Location'] | null }
+    ClinicUpdate: Generated['ClinicUpdate']
     ClinicAccountCreate: Generated['ClinicAccountIn']
     ClinicAccountCreated: Generated['ClinicAccountCreatedOut']
     TemporaryPassword: Generated['ClinicPasswordResetOut']
@@ -131,17 +131,6 @@ type Schemas = components['schemas']
 
 /** Ручные пути: эндпоинты, которых ещё нет в openapi.json, и те, где ответ расходится с контрактом. */
 interface ManualPaths {
-  // До #195 в openapi.json у тел клиники нет location: тела — ручные, всё остальное — сгенерированное.
-  '/admin/clinics': Omit<GeneratedPaths['/admin/clinics'], 'post'> & {
-    post: Omit<GeneratedPaths['/admin/clinics']['post'], 'requestBody'> & {
-      requestBody: { content: { 'application/json': Schemas['ClinicCreate'] } }
-    }
-  }
-  '/admin/clinics/{clinic_id}': Omit<GeneratedPaths['/admin/clinics/{clinic_id}'], 'patch'> & {
-    patch: Omit<GeneratedPaths['/admin/clinics/{clinic_id}']['patch'], 'requestBody'> & {
-      requestBody: { content: { 'application/json': Schemas['ClinicUpdate'] } }
-    }
-  }
   // Генератор OpenAPI представляет binary как string, а браузер отправляет Blob в FormData.
   '/clinic/pets/{pet_id}/photo': Omit<GeneratedPaths['/clinic/pets/{pet_id}/photo'], 'put'> & {
     put: Omit<GeneratedPaths['/clinic/pets/{pet_id}/photo']['put'], 'requestBody'> & {

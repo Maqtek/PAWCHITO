@@ -76,18 +76,6 @@ describe('AdminClinicPage: данные', () => {
     expect(screen.queryByRole('region', { name: 'Клиника на карте' })).not.toBeInTheDocument()
   })
 
-  it('старый ответ API без поля location — карта не отображается', async () => {
-    const state = readServer()
-    const clinic = {
-  ...toAdminClinic(state, state.clinics[0]),
-  location: undefined,
-}
-    server.use(http.get('*/api/admin/clinics/2', () => HttpResponse.json(clinic)))
-    renderClinic(2)
-    expect(await screen.findByText('Точка не задана')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Клиника на карте' })).not.toBeInTheDocument()
-  })
-
   it('название, адрес, телефон, часы, дни; ссылка на все клиники', async () => {
     renderClinic(2)
     expect(await screen.findByRole('heading', { level: 1, name: 'ВетДоктор' })).toBeInTheDocument()
