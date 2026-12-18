@@ -109,4 +109,5 @@ GitHub Actions (`.github/workflows/ci.yml`) на каждый PR и на push в
 - [Стек](docs/Стек_Pawchito.md)
 - [Контракты API](docs/Контракты_Pawchito.md)
 - [Журнал решений](docs/Решения_Pawchito.md)
+- [Карта клиник](docs/Карта_клиник_Pawchito.md)
 - [Use case диаграмма](docs/usecases.pdf)
