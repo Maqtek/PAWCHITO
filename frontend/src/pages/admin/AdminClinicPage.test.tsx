@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { useLocation } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/routes'
 import { server } from '../../mocks/node'
 import { readServer, toAdminClinic, updateServer } from '../../mocks/server-state'
@@ -13,6 +13,8 @@ import { renderWithProviders } from '../../test/render'
 import { stubRequestTimeout } from '../../test/requests'
 import { renderRoute } from '../../test/route'
 import { NETWORK, SERVER_UNAVAILABLE } from '../../test/texts'
+
+vi.mock('../../features/map', () => import('../../test/map-stub'))
 
 beforeEach(() => {
   loginMockAs('admin')

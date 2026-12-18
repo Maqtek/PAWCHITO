@@ -37,6 +37,29 @@ describe('ClinicMap', () => {
 })
 
 describe('LocationPicker', () => {
+  it('карта открылась из скрытого окна — клик в центре даёт координаты исходной метки', () => {
+    let resize: () => void
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) {
+        resize = callback
+      }
+      observe() {}
+      disconnect() {}
+    })
+    try {
+      const onChange = vi.fn()
+      const point = { lat: 0, lng: 0 }
+      const { container } = render(<LocationPickerView value={point} onChange={onChange} label="Точка клиники" />)
+      const map = container.querySelector('.leaflet-container') as HTMLElement
+      Object.defineProperties(map, { clientWidth: { value: 400 }, clientHeight: { value: 250 } })
+      resize!()
+      fireEvent.click(map, { clientX: 200, clientY: 125 })
+      expect(onChange).toHaveBeenCalledWith(point)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('клик по карте ставит точку с 6 знаками; «Убрать точку» — null', async () => {
     const onChange = vi.fn()
     const { container, rerender } = render(<LocationPickerView value={null} onChange={onChange} label="Точка клиники" />)
