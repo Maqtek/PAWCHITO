@@ -92,8 +92,8 @@ def _check_phone(value: str) -> str:
     return value
 
 
-def _parse_half_hour(value: str) -> time:
-    if not _HALF_HOUR.fullmatch(value):
+def _parse_half_hour(value: object) -> time:
+    if not isinstance(value, str) or not _HALF_HOUR.fullmatch(value):
         raise PydanticCustomError("time_invalid", "Время ЧЧ:ММ с шагом 30 минут")
     return time.fromisoformat(value)
 
@@ -121,7 +121,7 @@ ClinicAddress = Annotated[
 ]
 Phone = Annotated[str, AfterValidator(_check_phone)]
 # На входе строка «ЧЧ:ММ», внутри — datetime.time
-HalfHour = Annotated[str, AfterValidator(_parse_half_hour)]
+HalfHour = Annotated[time, BeforeValidator(_parse_half_hour, json_schema_input_type=str)]
 # В ответе — снова «ЧЧ:ММ», а не «09:00:00», как отдал бы Pydantic
 TimeOut = Annotated[time, PlainSerializer(lambda value: value.strftime("%H:%M"), return_type=str)]
 # BeforeValidator: свои русские ошибки вместо проверки по элементам списка
