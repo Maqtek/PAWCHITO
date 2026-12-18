@@ -14,6 +14,7 @@ import {
   readServer,
   slotEnd,
   toAppointment,
+  toClinic,
   updateServer,
   type MockAppointment,
   type MockClinic,
@@ -91,17 +92,16 @@ export const appointmentHandlers = [
       state.clinics
         .filter((clinic) => clinic.archived_at === null)
         .sort((a, b) => collator.compare(a.name, b.name))
-        // Clinic без полей админки: счётчика будущих записей и даты скрытия владелец не видит.
-        .map(({ id, name, address, phone, opens_at, closes_at, work_days }) => ({
-          id,
-          name,
-          address,
-          phone,
-          opens_at,
-          closes_at,
-          work_days,
-        })),
+        .map(toClinic),
     )
+  }),
+
+  http.get('*/api/clinics/:clinicId', ({ request, params }) => {
+    const state = readServer()
+    const account = authorizeOwner(state, request)
+    if (account instanceof Response) return account
+    const clinic = activeClinic(state, params.clinicId)
+    return clinic ? HttpResponse.json(toClinic(clinic)) : notFound('Клиника не найдена')
   }),
 
   http.get('*/api/clinics/:clinicId/vets', ({ request, params }) => {

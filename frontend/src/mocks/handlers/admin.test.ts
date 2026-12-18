@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminClinic, components, User } from '../../api/schema'
-import { accessToken, admin, bodyFields, call, login, refresh } from '../../test/mock-api'
+import { accessToken, admin, bodyFields, call, locs, login, refresh } from '../../test/mock-api'
 import { readServer, updateServer, writeMockCookie } from '../server-state'
 import { readMockCookie } from '../session'
 
@@ -205,5 +205,39 @@ describe('админка: аккаунт клиники', () => {
 
     await call('PATCH', '/admin/clinics/2', { token: await admin(), body: { name: 'ВетДоктор на Ленина' } })
     expect(await name()).toBe('ВетДоктор на Ленина')
+  })
+})
+
+describe('админка: точка клиники (Р-67)', () => {
+  it('создание: с точкой и без; неверная точка — 422 у location.lat и location.lng', async () => {
+    const token = await admin()
+    const withPoint = await call('POST', '/admin/clinics', { token, body: { ...NEW_CLINIC, location: { lat: 55.7, lng: 37.6 } } })
+    expect(withPoint.status).toBe(201)
+    expect(((await withPoint.json()) as AdminClinic).location).toEqual({ lat: 55.7, lng: 37.6 })
+    const withoutPoint = await call('POST', '/admin/clinics', { token, body: NEW_CLINIC })
+    expect(((await withoutPoint.json()) as AdminClinic).location).toBeNull()
+
+    const outOfRange = await call('POST', '/admin/clinics', { token, body: { ...NEW_CLINIC, location: { lat: 91, lng: '37' } } })
+    expect(outOfRange.status).toBe(422)
+    expect(await locs(outOfRange)).toEqual(['body.location.lat', 'body.location.lng'])
+    const half = await call('POST', '/admin/clinics', { token, body: { ...NEW_CLINIC, location: { lat: 55.7 } } })
+    expect(await locs(half)).toEqual(['body.location.lng'])
+    const notObject = await call('POST', '/admin/clinics', { token, body: { ...NEW_CLINIC, location: [55.7, 37.6] } })
+    expect(await locs(notObject)).toEqual(['body.location'])
+    const edges = await call('POST', '/admin/clinics', { token, body: { ...NEW_CLINIC, location: { lat: -90, lng: 180 } } })
+    expect(edges.status).toBe(201)
+  })
+
+  it('PATCH: точку можно поставить и сдвинуть, null убирает её; остальные поля с null — по-прежнему 422', async () => {
+    const token = await admin()
+    const moved = await call('PATCH', '/admin/clinics/4', { token, body: { location: { lat: 55.8, lng: 37.5 } } })
+    expect(((await moved.json()) as AdminClinic).location).toEqual({ lat: 55.8, lng: 37.5 })
+    const removed = await call('PATCH', '/admin/clinics/2', { token, body: { location: null } })
+    expect(removed.status).toBe(200)
+    expect(((await removed.json()) as AdminClinic).location).toBeNull()
+    expect(readServer().clinics.find((clinic) => clinic.id === 2)?.location).toBeNull()
+    expect((await call('PATCH', '/admin/clinics/2', { token, body: { name: null } })).status).toBe(422)
+    const bad = await call('PATCH', '/admin/clinics/2', { token, body: { location: { lat: 55.8, lng: 181 } } })
+    expect(await locs(bad)).toEqual(['body.location.lng'])
   })
 })

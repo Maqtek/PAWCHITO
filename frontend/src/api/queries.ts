@@ -30,6 +30,8 @@ export const queryKeys = {
   // Лента собрана из записей здоровья: их изменение перечитывает и её (health-cache).
   timeline: (petId: number) => ['health', petId, 'timeline'] as const,
   bookingClinics: ['booking', 'clinics'] as const,
+  // Под ['booking', 'clinics']: перечитывание списка клиник задевает и карточку.
+  bookingClinic: (clinicId: number) => ['booking', 'clinics', clinicId] as const,
   bookingVets: (clinicId: number) => ['booking', 'clinics', clinicId, 'vets'] as const,
   slots: (vetId: number, date: string) => ['booking', 'slots', vetId, date] as const,
   // Слоты всех врачей и дат: новая запись занимает время, отмена освобождает.
@@ -164,6 +166,13 @@ export const bookingClinicsQuery = queryOptions({
   queryKey: queryKeys.bookingClinics,
   queryFn: () => unwrap(api.GET('/clinics')),
 })
+
+/** Карточка активной клиники для владельца (Р-68); скрытая и несуществующая — ApiError 404. */
+export const bookingClinicQuery = (clinicId: number) =>
+  queryOptions({
+    queryKey: queryKeys.bookingClinic(clinicId),
+    queryFn: () => unwrap(api.GET('/clinics/{clinic_id}', { params: { path: { clinic_id: clinicId } } })),
+  })
 
 /** Врачи клиники, к которым можно записаться: без отпуска и архива. */
 export const bookingVetsQuery = (clinicId: number) =>

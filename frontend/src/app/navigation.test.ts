@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { homePathFor, navigation } from './navigation'
 
 describe('навигация по ролям (БП §11)', () => {
-  it('владелец: пять разделов макета', () => {
+  it('владелец: пять разделов макета и «Клиники»', () => {
     expect(navigation.owner.map((item) => item.label)).toEqual([
       'Главная',
       'Дела',
       'Курс лечения',
       'История',
       'Записи к врачу',
+      'Клиники',
     ])
   })
 
