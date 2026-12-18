@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Clock, MapPin, Phone } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, Clock, MapPin, Phone } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/errors'
 import { bookingClinicQuery, clinicCardVetsQuery } from '../../api/queries'
 import type { Clinic } from '../../api/schema'
-import { Avatar, Badge, linkClass, LoadError, SectionCard, Spinner } from '../../components/ui'
+import { Avatar, Badge, buttonClass, linkClass, LoadError, SectionCard, Spinner } from '../../components/ui'
 import { formatPhone, formatSchedule } from '../../features/admin/clinic-format'
 import { ClinicMap } from '../../features/map'
 import { locationOf } from '../../features/map/location'
@@ -84,7 +84,16 @@ function ClinicDetails({ id }: { id: number }) {
 
   return (
     <>
-      <PageHeader eyebrow="Ветеринар" title={clinic.data.name} />
+      <PageHeader
+        eyebrow="Ветеринар"
+        title={clinic.data.name}
+        actions={
+          <Link to={`/appointments/new?clinic=${clinic.data.id}`} className={buttonClass()}>
+            <CalendarPlus aria-hidden className="size-4" />
+            Записаться
+          </Link>
+        }
+      />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <ClinicContacts clinic={clinic.data} />
         <SectionCard title="Врачи клиники" className="min-w-0">{doctors()}</SectionCard>
