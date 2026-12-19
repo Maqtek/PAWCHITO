@@ -14,7 +14,7 @@ export interface NavItem {
 
 export const navigation: Record<Role, NavItem[]> = {
   owner: [
-    { to: '/', label: 'Главная', shortLabel: 'Главная', icon: House, tone: 'mint' },
+    { to: '/', label: '5orka slay победа', shortLabel: '5orka slay победа', icon: House, tone: 'mint' },
     { to: '/tasks', label: 'Дела', shortLabel: 'Дела', icon: Inbox, tone: 'blush' },
     { to: '/course', label: 'Курс лечения', shortLabel: 'Курс', icon: Route, tone: 'sky' },
     { to: '/history', label: 'История', shortLabel: 'История', icon: NotebookText, tone: 'butter' },
