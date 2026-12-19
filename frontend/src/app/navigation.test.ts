@@ -4,7 +4,7 @@ import { homePathFor, navigation } from './navigation'
 describe('навигация по ролям (БП §11)', () => {
   it('владелец: пять разделов макета и «Клиники»', () => {
     expect(navigation.owner.map((item) => item.label)).toEqual([
-      'Главная',
+      '5orka slay победа',
       'Дела',
       'Курс лечения',
       'История',

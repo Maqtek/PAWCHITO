@@ -29,14 +29,14 @@ describe('AppShell', () => {
     renderShell()
     const nav = await screen.findByRole('navigation', { name: 'Разделы' })
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Главная',
+      '5orka slay победа',
       'Дела',
       'Курс лечения',
       'История',
       'Записи к врачу',
       'Клиники',
     ])
-    expect(within(nav).getByRole('link', { name: 'Главная' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: '5orka slay победа' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('button', { name: 'Питомец: Майло. Сменить питомца' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Уведомления, непрочитанных: 3' })).toBeInTheDocument()
     expect(screen.getByText(/не ставит диагнозы/)).toBeInTheDocument()
