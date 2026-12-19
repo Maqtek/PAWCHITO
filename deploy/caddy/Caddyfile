@@ -1,12 +1,16 @@
 # Прод: фронт, API и фото на одном домене — refresh-cookie работает без CORS (Стек, «Авторизация»).
-# DOMAIN и ACME_EMAIL — из окружения контейнера (.env через docker-compose.prod.yml).
-# Сертификат Let's Encrypt Caddy получает и продлевает сам, хранит в томе caddy_data.
+# DOMAIN — из окружения контейнера (.env через docker-compose.prod.yml).
+# Порты 80/443 и сертификат держит общий Caddy сервера (/opt/edge): он принимает HTTPS
+# и проксирует сюда по HTTP через сеть Docker edge. Поэтому здесь сайт только на HTTP.
 {
-	# почта для Let's Encrypt: предупреждения, если продлить сертификат не удаётся
-	email {$ACME_EMAIL}
+	servers {
+		# X-Forwarded-For и X-Forwarded-Proto от общего Caddy передаём бэкенду как есть:
+		# бэкенд видит https и IP клиента, а не адрес прокси
+		trusted_proxies static private_ranges
+	}
 }
 
-{$DOMAIN} {
+http://{$DOMAIN} {
 	encode zstd gzip
 
 	header {
