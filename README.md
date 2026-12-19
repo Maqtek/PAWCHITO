@@ -67,8 +67,8 @@ cp .env.example .env
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-- Наружу открыт только Caddy (80, 443 TCP и UDP): отдаёт фронт, проксирует `/api` на бэкенд, раздаёт фото из тома `media`. PostgreSQL, Redis и бэкенд доступны только внутри сети compose.
-- Сертификат Let's Encrypt Caddy получает и продлевает сам. Нужно, чтобы DNS-запись домена указывала на сервер, а порты 80 и 443 были открыты.
+- Caddy проекта отдаёт фронт, проксирует `/api` на бэкенд и раздаёт фото из тома `media`. PostgreSQL, Redis и бэкенд доступны только внутри сети compose.
+- Порты 80 и 443 на сервере держит общий Caddy (`/opt/edge`): он выпускает сертификат Let's Encrypt и проксирует домен в Caddy проекта по сети Docker `edge`. Нужно, чтобы DNS-запись домена указывала на сервер.
 - Миграции применяются при старте бэкенда.
 - Тома: `pawchito_pgdata`, `pawchito_redisdata`, `pawchito_media`, `pawchito_caddy_data` (сертификаты), `pawchito_caddy_config`.
 

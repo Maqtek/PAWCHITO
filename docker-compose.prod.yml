@@ -71,12 +71,12 @@ services:
     # Только то, что нужно Caddyfile: секреты бэкенда в этот контейнер не передаём
     environment:
       DOMAIN: ${DOMAIN:?заполните DOMAIN в .env}
-      ACME_EMAIL: ${ACME_EMAIL:?заполните ACME_EMAIL в .env}
-    ports:
-      - "80:80"
-      - "443:443"
-      # HTTP/3
-      - "443:443/udp"
+    # Порты на хосте не публикуем: 80/443 держит общий Caddy сервера (/opt/edge, deploy/README.md)
+    # и проксирует HTTPS-запросы сюда по сети edge на алиас pawchito-web
+    networks:
+      default:
+      edge:
+        aliases: [pawchito-web]
     volumes:
       # сертификаты и ключ ACME-аккаунта: без тома Caddy запрашивал бы их заново при каждом пересоздании
       - caddy_data:/data
@@ -87,6 +87,11 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+
+networks:
+  # Общая сеть reverse proxy на сервере; создаётся один раз: docker network create edge
+  edge:
+    external: true
 
 volumes:
   pgdata:
